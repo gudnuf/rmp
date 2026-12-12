@@ -205,3 +205,34 @@ mod tests {
         assert!(!d[0].generated);
     }
 }
+
+/// `cargo build -p <core> --bin <bin>` on the host; returns the executable path from cargo's messages.
+pub fn build_bin(p: &Project, env: &EnvMap, bin: &str, locked: bool) -> Result<PathBuf> {
+    let tools = p.tools();
+    let cargo = crate::devenv::need(&tools.cargo, "cargo", &tools.search_path)?;
+    let mut cmd = Cmd::new(cargo, Env::Exact(env.clone()))
+        .args(["build", "-p", &p.names.core_pkg, "--bin", bin, "--message-format=json"])
+        .cwd(&p.root);
+    if locked {
+        cmd = cmd.arg("--locked");
+    }
+    let out = run(&cmd, true, &p.log)?;
+    p.log.write(&out.stdout);
+    let mut exe = None;
+    for line in out.stdout.split(|b| *b == b'\n') {
+        if let Ok(v) = serde_json::from_slice::<Value>(line)
+            && v["reason"] == "compiler-artifact"
+            && v["target"]["name"] == bin
+            && let Some(e) = v["executable"].as_str()
+        {
+            exe = Some(PathBuf::from(e));
+        }
+    }
+    match exe {
+        Some(e) if out.ok() => Ok(e),
+        _ => {
+            let (_, _, raw) = parse_messages(&out.stdout, &p.names.core_pkg);
+            Err(cargo_error(p, &out, &raw, &format!("cargo build --bin {bin} failed")))
+        }
+    }
+}

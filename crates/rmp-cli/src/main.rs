@@ -11,6 +11,7 @@ mod lock;
 mod org;
 mod output;
 mod proc;
+mod sim;
 mod project;
 mod state;
 mod statefields;
@@ -99,6 +100,37 @@ fn dispatch(ctx: &Ctx, cmd: Command) -> Result<Value> {
             let _l = lock::acquire(&p.root, "bindings", LOCK_WAIT)?;
             cmd::bindings::run(&mut p, ctx, check)
         }
+        Command::Build { target, release, core_only } => {
+            let mut p = ctx.project()?;
+            p.load_dev()?;
+            let _l = lock::acquire(&p.root, "build", LOCK_WAIT)?;
+            cmd::build::command(&mut p, ctx, &target, release, core_only)
+        }
+        Command::Drive(a) => {
+            let mut p = ctx.project()?;
+            cmd::drive::command(&mut p, ctx, a)
+        }
+        Command::Check(a) => {
+            let mut p = ctx.project()?;
+            cmd::check::command(&mut p, ctx, a)
+        }
+        Command::Run(a) => {
+            let mut p = ctx.project()?;
+            cmd::run::run_cmd(&mut p, ctx, a)
+        }
+        Command::Stop { platform, device } => {
+            let mut p = ctx.project()?;
+            cmd::run::stop_cmd(&mut p, ctx, &platform, device.as_deref())
+        }
+        Command::Diag { platform, device, installed } => {
+            let mut p = ctx.project()?;
+            cmd::run::diag_cmd(&mut p, ctx, &platform, device.as_deref(), installed)
+        }
+        Command::Shot { platform, device, out } if platform == "ios" => {
+            let mut p = ctx.project()?;
+            cmd::run::shot_cmd(&mut p, ctx, device.as_deref(), out.as_deref())
+        }
+        Command::Devices { delete_project_sim, .. } => cmd::run::devices_cmd(ctx, delete_project_sim),
         Command::Shot { platform, .. } if platform == "macos" => Err(not_implemented("shot macos", "M2")
             .hint("rmp shot ios")
             .detail("reason", "window capture on macOS needs the Screen Recording permission, which an agent cannot grant itself")),

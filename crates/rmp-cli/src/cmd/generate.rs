@@ -89,6 +89,20 @@ pub fn run(root: &Path, cfg: &RmpToml, names: &Names, check: bool, prune_link: b
     Ok(r)
 }
 
+/// Rewrite only the derived (D) files: they follow `state.rs` without a manual step (M1-SPEC 7.1).
+pub fn write_derived(root: &Path, cfg: &RmpToml, names: &Names) -> Result<Vec<String>> {
+    let fields = statefields::read(root)?;
+    let link = RmpLock::load(root).map(|l| l.link).unwrap_or_default();
+    let ctx = template::context(cfg, names, &fields, &link, None);
+    let mut written = Vec::new();
+    for f in template::render(&[Class::D], &ctx)? {
+        if write_if_changed(&root.join(&f.path), &f.bytes)? {
+            written.push(f.path);
+        }
+    }
+    Ok(written)
+}
+
 /// Record native link requirements found by a build. Returns true if they changed.
 pub fn set_link(root: &Path, cfg: &RmpToml, names: &Names, link: Link) -> Result<bool> {
     let mut lock = RmpLock::load(root).unwrap_or_default();

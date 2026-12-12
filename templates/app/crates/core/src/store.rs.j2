@@ -43,18 +43,32 @@ impl Store {
                  hlc_counter INTEGER NOT NULL
              );",
         )?;
-        let mut s = Store { conn, count: 0, items: Vec::new() };
+        let mut s = Store {
+            conn,
+            count: 0,
+            items: Vec::new(),
+        };
         s.reload()?;
         Ok(s)
     }
 
     fn reload(&mut self) -> rusqlite::Result<()> {
-        self.count = self.conn.query_row("SELECT value FROM counter WHERE id = 1", [], |r| r.get(0)).optional()?.unwrap_or(0);
+        self.count = self
+            .conn
+            .query_row("SELECT value FROM counter WHERE id = 1", [], |r| r.get(0))
+            .optional()?
+            .unwrap_or(0);
         let mut stmt = self.conn.prepare(
             "SELECT id, title, created_at FROM items WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC",
         )?;
         self.items = stmt
-            .query_map([], |r| Ok(Item { id: r.get(0)?, title: r.get(1)?, created_at: r.get::<_, i64>(2)? as u64 }))?
+            .query_map([], |r| {
+                Ok(Item {
+                    id: r.get(0)?,
+                    title: r.get(1)?,
+                    created_at: r.get::<_, i64>(2)? as u64,
+                })
+            })?
             .collect::<Result<_, _>>()?;
         Ok(())
     }
@@ -93,31 +107,45 @@ impl Store {
                 serde_json::to_string(&op.mutation)?
             ],
         )?;
-        if inserted == 1 {
+        if inserted == 0 {
+            // Seen before (replay or a duplicate from sync): nothing to do.
+            return Ok(());
+        }
+        let applied = match &op.mutation {
+            Mutation::ItemAdded { id, title, at } => tx.execute(
+                "INSERT OR IGNORE INTO items (id, title, created_at) VALUES (?1, ?2, ?3)",
+                params![id, title, *at as i64],
+            )?,
+            Mutation::ItemDeleted { id, at } => tx.execute(
+                "UPDATE items SET deleted_at = ?2 WHERE id = ?1 AND deleted_at IS NULL",
+                params![id, *at as i64],
+            )?,
+            Mutation::CountSet { value } => tx.execute(
+                "INSERT INTO counter (id, value, hlc_wall, hlc_counter) VALUES (1, ?1, ?2, ?3)
+                 ON CONFLICT (id) DO UPDATE SET value = excluded.value, hlc_wall = excluded.hlc_wall,
+                     hlc_counter = excluded.hlc_counter
+                 WHERE (excluded.hlc_wall, excluded.hlc_counter) > (counter.hlc_wall, counter.hlc_counter)",
+                params![value, op.hlc.wall_ms as i64, op.hlc.counter as i64],
+            )?,
+        };
+        tx.commit()?;
+        // Mirror the change in memory (no re-read), only if the row actually changed.
+        if applied == 1 {
             match &op.mutation {
                 Mutation::ItemAdded { id, title, at } => {
-                    tx.execute(
-                        "INSERT OR IGNORE INTO items (id, title, created_at) VALUES (?1, ?2, ?3)",
-                        params![id, title, *at as i64],
-                    )?;
+                    let item = Item {
+                        id: id.clone(),
+                        title: title.clone(),
+                        created_at: *at,
+                    };
+                    let pos = self
+                        .items
+                        .partition_point(|i| (i.created_at, &i.id) > (item.created_at, &item.id));
+                    self.items.insert(pos, item);
                 }
-                Mutation::ItemDeleted { id, at } => {
-                    tx.execute("UPDATE items SET deleted_at = ?2 WHERE id = ?1 AND deleted_at IS NULL", params![id, *at as i64])?;
-                }
-                Mutation::CountSet { value } => {
-                    tx.execute(
-                        "INSERT INTO counter (id, value, hlc_wall, hlc_counter) VALUES (1, ?1, ?2, ?3)
-                         ON CONFLICT (id) DO UPDATE SET value = excluded.value, hlc_wall = excluded.hlc_wall,
-                             hlc_counter = excluded.hlc_counter
-                         WHERE (excluded.hlc_wall, excluded.hlc_counter) > (counter.hlc_wall, counter.hlc_counter)",
-                        params![value, op.hlc.wall_ms as i64, op.hlc.counter as i64],
-                    )?;
-                }
+                Mutation::ItemDeleted { id, .. } => self.items.retain(|i| &i.id != id),
+                Mutation::CountSet { value } => self.count = *value,
             }
-        }
-        tx.commit()?;
-        if inserted == 1 {
-            self.reload()?;
         }
         Ok(())
     }

@@ -79,11 +79,15 @@ pub enum Command {
         platform: String,
         #[arg(long)]
         device: Option<String>,
+        /// macOS: the Finder-launched data dir instead of the project's.
+        #[arg(long)]
+        installed: bool,
     },
     /// fmt, clippy, tests, drift and rules; --full also compiles both app targets.
     Check(CheckArgs),
     /// Screenshot.
     Shot {
+        #[arg(value_parser = ["ios", "macos"])]
         platform: String,
         #[arg(long)]
         device: Option<String>,
@@ -179,8 +183,9 @@ pub struct RunArgs {
     pub args: Vec<String>,
     #[arg(long)]
     pub no_build: bool,
+    /// Seconds to wait for ready.json (default 30).
     #[arg(long)]
-    pub settle_ms: Option<u64>,
+    pub wait_ready: Option<u64>,
 }
 
 #[derive(Debug, Args)]

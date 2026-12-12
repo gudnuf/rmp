@@ -62,8 +62,17 @@ impl App for AppModel {
     type Services = ();
 
     fn init(boot: &Boot) -> Result<(Self, ()), InitError> {
-        let store = Store::open(&boot.data_dir.join("app.sqlite3")).map_err(|e| InitError(e.to_string()))?;
-        Ok((AppModel { store, route: Route::Home, ticker: None, ticker_count: 0 }, ()))
+        let store = Store::open(&boot.data_dir.join("app.sqlite3"))
+            .map_err(|e| InitError(e.to_string()))?;
+        Ok((
+            AppModel {
+                store,
+                route: Route::Home,
+                ticker: None,
+                ticker_count: 0,
+            },
+            (),
+        ))
     }
 
     fn on_start(&mut self, cx: &mut Cx<Self>) {
@@ -80,7 +89,11 @@ impl App for AppModel {
             AppAction::AddItem { title } => {
                 let title = title.trim().to_owned();
                 if !title.is_empty() {
-                    let m = Mutation::ItemAdded { id: cx.new_id().to_string(), title, at: cx.now() };
+                    let m = Mutation::ItemAdded {
+                        id: cx.new_id().to_string(),
+                        title,
+                        at: cx.now(),
+                    };
                     self.record(m, cx);
                 }
             }
@@ -115,7 +128,11 @@ impl App for AppModel {
             Event::TickerDone if from == self.ticker => self.ticker = None,
             Event::TickerDone => {}
             Event::Imported { title } => {
-                let m = Mutation::ItemAdded { id: cx.new_id().to_string(), title, at: cx.now() };
+                let m = Mutation::ItemAdded {
+                    id: cx.new_id().to_string(),
+                    title,
+                    at: cx.now(),
+                };
                 self.record(m, cx);
             }
             Event::Heartbeat => {}
@@ -132,7 +149,10 @@ impl App for AppModel {
             count: self.store.count(),
             items: self.store.items().iter().take(PAGE).cloned().collect(),
             item_total: self.store.items().len() as u32,
-            ticker: TickerState { running: self.ticker.is_some(), count: self.ticker_count },
+            ticker: TickerState {
+                running: self.ticker.is_some(),
+                count: self.ticker_count,
+            },
         }
     }
 
@@ -148,7 +168,9 @@ impl App for AppModel {
             }
             Effect::Import { count } => {
                 for i in 1..=count {
-                    if !cx.send(Event::Imported { title: format!("Sample {i}") }) {
+                    if !cx.send(Event::Imported {
+                        title: format!("Sample {i}"),
+                    }) {
                         return;
                     }
                 }

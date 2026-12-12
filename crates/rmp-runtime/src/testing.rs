@@ -395,7 +395,11 @@ impl<A: App> TestCore<A> {
 
     /// Emit if the state changed and the emit interval has passed on the virtual clock.
     fn maybe_emit(&mut self) {
-        let now = self.cx.now();
+        // Read the clock inside the runtime: outside it, tokio's Instant falls back to the real clock.
+        let now = {
+            let _g = self.rt.enter();
+            self.cx.now()
+        };
         if let Some(l) = self.last_emit_ms
             && now < l + self.options.emit_interval.as_millis() as u64
         {
@@ -413,6 +417,7 @@ impl<A: App> TestCore<A> {
         if self.last_state.as_ref() != Some(&state) {
             self.rev += 1;
             self.last_state = Some(state);
+            let _g = self.rt.enter();
             self.last_emit_ms = Some(self.cx.now());
         }
     }

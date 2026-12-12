@@ -146,7 +146,13 @@ impl App for Model {
 
     fn on_event(&mut self, event: Event, _from: Option<EffectId>, _cx: &mut Cx<Self>) {
         match event {
-            Event::Tick | Event::Burst => self.ticks += 1,
+            Event::Tick => self.ticks += 1,
+            Event::Burst => {
+                // Real work per event, so a burst spans many real milliseconds: emits must still follow
+                // virtual time under TestCore.
+                std::thread::sleep(std::time::Duration::from_micros(100));
+                self.ticks += 1;
+            }
             Event::Beat => {}
         }
     }
