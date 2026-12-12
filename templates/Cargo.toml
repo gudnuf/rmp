@@ -1,3 +1,0 @@
-[workspace]
-members = ["crates/core", "crates/ffi", "crates/uniffi-bindgen", "crates/blossom-upload"]
-resolver = "2"

@@ -1,0 +1,23 @@
+[package]
+name = "rmp-runtime"
+description = "The rmp app runtime: one actor, state snapshots, effects as values, panic containment."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+testing = ["tokio/test-util"]
+
+[dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "time", "sync", "macros"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+rmp-runtime = { path = ".", features = ["testing"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "time", "sync", "macros", "test-util"] }
