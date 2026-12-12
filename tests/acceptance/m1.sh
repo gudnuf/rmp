@@ -115,7 +115,7 @@ frontmost() {  # "unknown" when the session has no foreground app (e.g. no GUI l
 appsupport() { ls "$HOME/Library/Application Support" 2>/dev/null | sort; }
 
 cleanup() {
-  for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null; done
+  for pid in ${PIDS[@]+"${PIDS[@]}"}; do kill "$pid" 2>/dev/null; done
   for app in demo my-app; do
     [[ -d "$WORK/$app" ]] && "$RMP" devices --delete-project-sim --cwd "$WORK/$app" > /dev/null 2>&1
     "$RMP" stop macos --cwd "$WORK/$app" > /dev/null 2>&1
@@ -299,7 +299,7 @@ if want 23 && [[ -d "$WORK/my-app" ]]; then
     [[ -f "$HOME/Library/Application Support/dev.rmptest.demo/rmp/ready.json" && -f "$HOME/Library/Application Support/dev.rmptest.myapp/rmp/ready.json" ]] && break
     sleep 0.1
   done
-  for pid in "${PIDS[@]}"; do kill "$pid" 2> /dev/null; done
+  for pid in ${PIDS[@]+"${PIDS[@]}"}; do kill "$pid" 2> /dev/null; done
   PIDS=()
   d1=$(jq -r '.device_id // empty' "$HOME/Library/Application Support/dev.rmptest.demo/rmp/ready.json" 2> /dev/null)
   d2=$(jq -r '.device_id // empty' "$HOME/Library/Application Support/dev.rmptest.myapp/rmp/ready.json" 2> /dev/null)
@@ -401,7 +401,12 @@ if want 30 && [[ "$MODE" == devshell ]]; then
   c=$(grep -c "Compiling libsqlite3-sys" "$OUT/churn2.log")
   chk=$(ls -t .rmp/logs/check-*.log | head -1)
   c2=$(grep -c "Compiling libsqlite3-sys" "$chk")
-  result 30 REPORT "rebuild churn" "libsqlite3-sys recompiled: check=$c2 second-cargo-test=$c"
+  # Report-only in M1 (spec 13): PASS when nothing recompiled, REPORT (not FAIL) otherwise.
+  if [[ "$c" == 0 && "$c2" == 0 ]]; then
+    result 30 PASS "no rebuild churn (libsqlite3-sys recompiled: check=0 second-cargo-test=0)"
+  else
+    result 30 REPORT "rebuild churn" "libsqlite3-sys recompiled: check=$c2 second-cargo-test=$c"
+  fi
 fi
 
 # ---- 31 SQL outside the store
