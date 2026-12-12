@@ -1,0 +1,60 @@
+{
+  "command": "build",
+  "duration_ms": 3489,
+  "ok": true,
+  "result": {
+    "artifacts": {
+      "app": ".rmp/dd/ios/Build/Products/Debug-iphonesimulator/Demo.app",
+      "staticlib": "target/aarch64-apple-ios-sim/debug/libdemo_core.a",
+      "xcframework": "apple/Packages/DemoCore/Artifacts/DemoCoreFFI.xcframework"
+    },
+    "link": {
+      "frameworks": [],
+      "libraries": [
+        "iconv"
+      ]
+    },
+    "profile": "debug",
+    "steps": [
+      {
+        "ms": 1,
+        "name": "gen",
+        "status": "unchanged"
+      },
+      {
+        "ms": 124,
+        "name": "cargo",
+        "status": "cached"
+      },
+      {
+        "ms": 0,
+        "name": "link",
+        "status": "unchanged"
+      },
+      {
+        "ms": 25,
+        "name": "bindings",
+        "status": "unchanged"
+      },
+      {
+        "ms": 21,
+        "name": "xcframework",
+        "status": "unchanged"
+      },
+      {
+        "ms": 0,
+        "name": "xcodegen",
+        "status": "cached"
+      },
+      {
+        "ms": 713,
+        "name": "xcodebuild",
+        "status": "ok"
+      }
+    ],
+    "target": "ios-sim"
+  },
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

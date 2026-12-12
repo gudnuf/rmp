@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/version.json",
+  "title": "rmp version result",
+  "type": "object",
+  "required": [
+    "rmp",
+    "runtime",
+    "uniffi",
+    "template"
+  ],
+  "properties": {
+    "rmp": {
+      "type": "string"
+    },
+    "runtime": {
+      "type": "string"
+    },
+    "uniffi": {
+      "type": "string"
+    },
+    "template": {
+      "type": "string"
+    }
+  }
+}

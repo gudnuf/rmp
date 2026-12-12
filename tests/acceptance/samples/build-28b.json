@@ -1,0 +1,31 @@
+{
+  "command": "build",
+  "duration_ms": 3866,
+  "error": {
+    "choices": [],
+    "code": "E_XCODEBUILD_FAILED",
+    "details": {
+      "diagnostics": [
+        {
+          "column": 25,
+          "file": "/var/folders/0b/9_96lbpn50n43b2wx11v33280000gp/T/rmp-m1-bare.UvRU1N/demo/apple/App/Sources/RootView.swift",
+          "generated": false,
+          "line": 113,
+          "message": "cannot convert value of type 'String' to specified type 'Int'",
+          "notes": [],
+          "severity": "error"
+        }
+      ]
+    },
+    "excerpt": [
+      "/var/folders/0b/9_96lbpn50n43b2wx11v33280000gp/T/rmp-m1-bare.UvRU1N/demo/apple/App/Sources/RootView.swift:113:25: error: cannot convert value of type 'String' to specified type 'Int'"
+    ],
+    "hint": null,
+    "log": ".rmp/logs/build-20261212T202711Z.log",
+    "message": "xcodebuild failed: /var/folders/0b/9_96lbpn50n43b2wx11v33280000gp/T/rmp-m1-bare.UvRU1N/demo/apple/App/Sources/RootView.swift:113: cannot convert value of type 'String' to specified type 'Int'"
+  },
+  "ok": false,
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

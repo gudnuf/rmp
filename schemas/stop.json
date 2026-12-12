@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/stop.json",
+  "title": "rmp stop result",
+  "type": "object",
+  "required": [
+    "stopped",
+    "pid"
+  ],
+  "properties": {
+    "stopped": {
+      "type": "boolean"
+    },
+    "pid": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  }
+}

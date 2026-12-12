@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/run.json",
+  "title": "rmp run result",
+  "type": "object",
+  "required": [
+    "platform",
+    "bundle_id",
+    "pid",
+    "launched",
+    "ready",
+    "settled",
+    "rev",
+    "state",
+    "data_dir",
+    "launch_args",
+    "steps"
+  ],
+  "properties": {
+    "platform": {
+      "enum": [
+        "ios",
+        "macos"
+      ]
+    },
+    "bundle_id": {
+      "type": "string"
+    },
+    "pid": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "device": {
+      "type": "object",
+      "required": [
+        "udid",
+        "name",
+        "runtime",
+        "created"
+      ]
+    },
+    "launched": {
+      "type": "boolean"
+    },
+    "ready": {
+      "type": "boolean"
+    },
+    "settled": {
+      "type": [
+        "boolean",
+        "string",
+        "null"
+      ]
+    },
+    "rev": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "init_ms": {},
+    "state": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "data_dir": {
+      "type": "string"
+    },
+    "launch_args": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "ms"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "cached",
+              "unchanged",
+              "skipped",
+              "failed",
+              "timeout"
+            ]
+          },
+          "ms": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}

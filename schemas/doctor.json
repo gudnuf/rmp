@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/doctor.json",
+  "title": "rmp doctor result",
+  "type": "object",
+  "required": [
+    "checks",
+    "summary",
+    "env"
+  ],
+  "properties": {
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "detail",
+          "fix"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "warn",
+              "fail"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "fix": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "ok",
+        "warn",
+        "fail"
+      ],
+      "properties": {
+        "ok": {
+          "type": "integer"
+        },
+        "warn": {
+          "type": "integer"
+        },
+        "fail": {
+          "type": "integer"
+        }
+      }
+    },
+    "env": {
+      "type": "object",
+      "required": [
+        "devenv",
+        "nix",
+        "org_config",
+        "scrubbed"
+      ],
+      "properties": {
+        "devenv": {
+          "type": "string"
+        },
+        "nix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "org_config": {
+          "type": "string"
+        },
+        "scrubbed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

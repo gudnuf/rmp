@@ -1,0 +1,26 @@
+{
+  "command": "run",
+  "duration_ms": 209,
+  "error": {
+    "choices": [
+      {
+        "id": "CA5EFE0C-F1FE-4A21-8479-CD7F230AEB01",
+        "label": "rmp-dup (iOS 26.2, Shutdown)"
+      },
+      {
+        "id": "ACB5B0F2-4703-43D6-BEEC-0DB5B6A088FE",
+        "label": "rmp-dup (iOS 26.2, Shutdown)"
+      }
+    ],
+    "code": "E_DEVICE_AMBIGUOUS",
+    "details": {},
+    "excerpt": [],
+    "hint": "rmp run ios --device <udid>",
+    "log": null,
+    "message": "2 simulators named rmp-dup"
+  },
+  "ok": false,
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

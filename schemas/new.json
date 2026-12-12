@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/new.json",
+  "title": "rmp new result",
+  "type": "object",
+  "required": [
+    "path",
+    "name",
+    "bundle_id",
+    "files_written",
+    "git",
+    "bootstrap",
+    "next"
+  ],
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "bundle_id": {
+      "type": "string"
+    },
+    "files_written": {
+      "type": "integer"
+    },
+    "git": {
+      "type": "boolean"
+    },
+    "bootstrap": {
+      "type": "object",
+      "required": [
+        "devenv",
+        "flake_lock",
+        "cargo_lock",
+        "bindings"
+      ],
+      "additionalProperties": {
+        "enum": [
+          "ok",
+          "skipped",
+          "failed"
+        ]
+      }
+    },
+    "next": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

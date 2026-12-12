@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/check.json",
+  "title": "rmp check result",
+  "type": "object",
+  "required": [
+    "steps",
+    "summary"
+  ],
+  "properties": {
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "ms"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "config",
+              "gen",
+              "rules",
+              "fmt",
+              "clippy",
+              "test",
+              "bindings",
+              "swift-package",
+              "app-macos",
+              "app-ios"
+            ]
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "fail",
+              "skipped"
+            ]
+          },
+          "ms": {
+            "type": "integer"
+          },
+          "failures": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "file",
+                "line",
+                "message"
+              ]
+            }
+          },
+          "log": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "ok",
+        "fail",
+        "skipped"
+      ]
+    }
+  }
+}

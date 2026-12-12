@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/build.json",
+  "title": "rmp build result",
+  "type": "object",
+  "required": [
+    "target",
+    "profile",
+    "steps",
+    "artifacts",
+    "link"
+  ],
+  "properties": {
+    "target": {
+      "enum": [
+        "ios-sim",
+        "ios-device",
+        "macos"
+      ]
+    },
+    "profile": {
+      "enum": [
+        "debug",
+        "release"
+      ]
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "ms"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "cached",
+              "unchanged",
+              "skipped",
+              "failed",
+              "timeout"
+            ]
+          },
+          "ms": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "required": [
+        "staticlib",
+        "xcframework",
+        "app"
+      ],
+      "properties": {
+        "staticlib": {
+          "type": "string"
+        },
+        "xcframework": {
+          "type": "string"
+        },
+        "app": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "link": {
+      "type": "object",
+      "required": [
+        "frameworks",
+        "libraries"
+      ],
+      "properties": {
+        "frameworks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "libraries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

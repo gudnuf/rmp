@@ -1,0 +1,60 @@
+{
+  "command": "drive",
+  "duration_ms": 408,
+  "error": {
+    "choices": [],
+    "code": "E_APP_FAULTED",
+    "details": {
+      "line": 1,
+      "panic": {
+        "backtrace": "   0: std::backtrace_rs::backtrace::libunwind::trace \u2026",
+        "id": "01a26bed-dc39-7000-9142-27fde736a98d",
+        "location": "/Users/user/rmp/crates/rmp-runtime/src/core.rs:145:5",
+        "message": "rmp debug panic (action)",
+        "origin": "Action",
+        "rev": 0,
+        "thread": "rmp-actor",
+        "ts": 1797107080249
+      }
+    },
+    "excerpt": [],
+    "hint": null,
+    "log": ".rmp/logs/drive-20261212T202439Z.log",
+    "message": "core faulted at line 1: rmp debug panic (action)"
+  },
+  "ok": false,
+  "result": {
+    "fault": {
+      "backtrace": "   0: std::backtrace_rs::backtrace::libunwind::trace \u2026",
+      "id": "01a26bed-dc39-7000-9142-27fde736a98d",
+      "location": "/Users/user/rmp/crates/rmp-runtime/src/core.rs:145:5",
+      "message": "rmp debug panic (action)",
+      "origin": "Action",
+      "rev": 0,
+      "thread": "rmp-actor",
+      "ts": 1797107080249
+    },
+    "steps": [
+      {
+        "input": "Increment",
+        "line": 1,
+        "mutations": [],
+        "rev": 0,
+        "settled": true,
+        "state": {
+          "count": 0,
+          "item_total": 0,
+          "items": [],
+          "route": "Home",
+          "ticker": {
+            "count": 0,
+            "running": false
+          }
+        }
+      }
+    ]
+  },
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

@@ -1,0 +1,21 @@
+{
+  "command": "drive",
+  "duration_ms": 371,
+  "error": {
+    "choices": [],
+    "code": "E_DRIVE_BAD_INPUT",
+    "details": {
+      "input": "\"Nope\"",
+      "line": 1,
+      "serde": "unknown variant `Nope`, expected one of `Increment`, `AddItem`, `DeleteItem`, `Navigate`, `StartTicker`, `StopTicker`, `ImportSample`"
+    },
+    "excerpt": [],
+    "hint": "fix the line; actions use serde's enum form, e.g. \"Increment\" or {\"AddItem\":{\"title\":\"milk\"}}",
+    "log": ".rmp/logs/drive-20261212T202435Z.log",
+    "message": "line 1: unknown variant `Nope`, expected one of `Increment`, `AddItem`, `DeleteItem`, `Navigate`, `StartTicker`, `StopTicker`, `ImportSample`"
+  },
+  "ok": false,
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

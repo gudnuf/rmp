@@ -1,0 +1,79 @@
+{
+  "command": "run",
+  "duration_ms": 2528,
+  "ok": true,
+  "result": {
+    "bundle_id": "dev.rmptest.demo",
+    "data_dir": "/Users/user/Library/Developer/CoreSimulator/Devices/0816CD08-D25F-42D9-A5F4-E469764A5A44/data/Containers/Data/Application/F90215C1-E625-4ABB-85DB-0A35A1021B2F/Library/Application Support/dev.rmptest.demo",
+    "device": {
+      "created": false,
+      "name": "rmp-demo-0ac2325b",
+      "runtime": "iOS 26.2",
+      "udid": "0816CD08-D25F-42D9-A5F4-E469764A5A44"
+    },
+    "init_ms": 11,
+    "launch_args": [
+      "rmp-dispatch=\"Increment\"",
+      "rmp-dispatch={\"AddItem\":{\"title\":\"x\"}}",
+      "rmp-launch-id=3d21270f-7787-49e7-9199-832cf6ed8b43",
+      "rmp-dump-state=1"
+    ],
+    "launched": true,
+    "pid": 66831,
+    "platform": "ios",
+    "ready": true,
+    "rev": 1,
+    "settled": true,
+    "state": {
+      "count": 1,
+      "item_total": 1,
+      "items": [
+        {
+          "created_at": 1797107119556,
+          "id": "01a26bee-75c4-7001-af27-e5f88439c16f",
+          "title": "x"
+        }
+      ],
+      "route": "Home",
+      "ticker": {
+        "count": 0,
+        "running": false
+      }
+    },
+    "steps": [
+      {
+        "ms": 346,
+        "name": "device",
+        "status": "ok"
+      },
+      {
+        "ms": 1223,
+        "name": "build",
+        "status": "ok"
+      },
+      {
+        "ms": 225,
+        "name": "install",
+        "status": "ok"
+      },
+      {
+        "ms": 181,
+        "name": "launch",
+        "status": "ok"
+      },
+      {
+        "ms": 114,
+        "name": "ready",
+        "status": "ok"
+      },
+      {
+        "ms": 0,
+        "name": "settled",
+        "status": "ok"
+      }
+    ]
+  },
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

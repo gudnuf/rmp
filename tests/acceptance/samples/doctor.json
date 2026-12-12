@@ -1,0 +1,185 @@
+{
+  "command": "doctor",
+  "duration_ms": 741,
+  "ok": true,
+  "result": {
+    "checks": [
+      {
+        "detail": "macOS",
+        "fix": null,
+        "id": "host.macos",
+        "status": "ok"
+      },
+      {
+        "detail": "arm64",
+        "fix": null,
+        "id": "host.arch",
+        "status": "ok"
+      },
+      {
+        "detail": "/nix/var/nix/profiles/default/bin/nix",
+        "fix": null,
+        "id": "nix.present",
+        "status": "ok"
+      },
+      {
+        "detail": "cached; pins /nix/store/6j4ds71k26rrb6k2m3hghvjhgsiqgslg-rmp-0.1.0/bin/rmp",
+        "fix": null,
+        "id": "nix.devenv",
+        "status": "ok"
+      },
+      {
+        "detail": "/nix/store/a56bn5bh1ab65lb8611gd4q41lq159l6-rust-default-1.100.1/bin/cargo",
+        "fix": null,
+        "id": "cargo.present",
+        "status": "ok"
+      },
+      {
+        "detail": "/Applications/Xcode-26.2.0.app/Contents/Developer (xcode-select)",
+        "fix": null,
+        "id": "xcode.developer_dir",
+        "status": "ok"
+      },
+      {
+        "detail": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+        "fix": null,
+        "id": "rust.version",
+        "status": "ok"
+      },
+      {
+        "detail": "installed",
+        "fix": null,
+        "id": "rust.target.aarch64-apple-ios-sim",
+        "status": "ok"
+      },
+      {
+        "detail": "installed",
+        "fix": null,
+        "id": "rust.target.aarch64-apple-ios",
+        "status": "ok"
+      },
+      {
+        "detail": "installed",
+        "fix": null,
+        "id": "rust.target.aarch64-apple-darwin",
+        "status": "ok"
+      },
+      {
+        "detail": "26.2 (17C52)",
+        "fix": null,
+        "id": "xcode.version",
+        "status": "ok"
+      },
+      {
+        "detail": "done",
+        "fix": null,
+        "id": "xcode.first_launch",
+        "status": "ok"
+      },
+      {
+        "detail": "/Applications/Xcode-26.2.0.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk",
+        "fix": null,
+        "id": "xcode.sdk.iphonesimulator",
+        "status": "ok"
+      },
+      {
+        "detail": "/Applications/Xcode-26.2.0.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.2.sdk",
+        "fix": null,
+        "id": "xcode.sdk.iphoneos",
+        "status": "ok"
+      },
+      {
+        "detail": "/Applications/Xcode-26.2.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk",
+        "fix": null,
+        "id": "xcode.sdk.macosx",
+        "status": "ok"
+      },
+      {
+        "detail": "/Applications/Xcode-26.2.0.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/libclang.dylib",
+        "fix": null,
+        "id": "xcode.libclang",
+        "status": "ok"
+      },
+      {
+        "detail": "/nix/store/0zrk7bzi8w5zbj09nv35hfqyw6wsqnfr-xcodegen-2.44.1/bin/xcodegen",
+        "fix": null,
+        "id": "xcodegen.present",
+        "status": "ok"
+      },
+      {
+        "detail": "iOS 26.2",
+        "fix": null,
+        "id": "sim.runtime",
+        "status": "ok"
+      },
+      {
+        "detail": "iPhone 17",
+        "fix": null,
+        "id": "sim.device_type",
+        "status": "ok"
+      },
+      {
+        "detail": "rmp-demo-0ac2325b will be created by rmp run ios",
+        "fix": null,
+        "id": "sim.project_device",
+        "status": "ok"
+      },
+      {
+        "detail": "demo (dev.rmptest.demo)",
+        "fix": null,
+        "id": "project.config",
+        "status": "ok"
+      },
+      {
+        "detail": "no drift",
+        "fix": null,
+        "id": "project.gen",
+        "status": "ok"
+      },
+      {
+        "detail": "matches rmp 0.1.0",
+        "fix": null,
+        "id": "project.runtime_version",
+        "status": "ok"
+      },
+      {
+        "detail": "no panic = \"abort\"",
+        "fix": null,
+        "id": "project.profiles",
+        "status": "ok"
+      },
+      {
+        "detail": "none",
+        "fix": null,
+        "id": "cargo.config_overrides",
+        "status": "ok"
+      },
+      {
+        "detail": "none",
+        "fix": null,
+        "id": "apple.entitlements",
+        "status": "ok"
+      },
+      {
+        "detail": "nothing to remove",
+        "fix": null,
+        "id": "env.scrub",
+        "status": "ok"
+      }
+    ],
+    "env": {
+      "devenv": "cached",
+      "nix": "/nix/var/nix/profiles/default/bin/nix",
+      "org_config": "/tmp/rmp-m1/no-org.toml",
+      "scrubbed": []
+    },
+    "summary": {
+      "fail": 0,
+      "ok": 27,
+      "warn": 0
+    }
+  },
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

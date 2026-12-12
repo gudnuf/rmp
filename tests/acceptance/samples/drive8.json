@@ -1,0 +1,114 @@
+{
+  "command": "drive",
+  "duration_ms": 1414,
+  "ok": true,
+  "result": {
+    "effects_running": [
+      {
+        "id": 1,
+        "kind": "daemon",
+        "name": "Heartbeat"
+      }
+    ],
+    "elapsed_ms": 36,
+    "fault": null,
+    "final": {
+      "rev": 0,
+      "state": {
+        "count": 1,
+        "item_total": 1,
+        "items": [
+          {
+            "created_at": 1797107075180,
+            "id": "01a26bed-c86c-7001-9f31-37b5cd2f173f",
+            "title": "milk"
+          }
+        ],
+        "route": "Home",
+        "ticker": {
+          "count": 0,
+          "running": false
+        }
+      }
+    },
+    "state_json_bytes": 176,
+    "steps": [
+      {
+        "input": "Increment",
+        "line": 1,
+        "mutations": [
+          "CountSet"
+        ],
+        "rev": 1,
+        "settled": true,
+        "state": {
+          "count": 1,
+          "item_total": 0,
+          "items": [],
+          "route": "Home",
+          "ticker": {
+            "count": 0,
+            "running": false
+          }
+        }
+      },
+      {
+        "input": {
+          "AddItem": {
+            "title": "milk"
+          }
+        },
+        "line": 2,
+        "mutations": [
+          "ItemAdded"
+        ],
+        "rev": 2,
+        "settled": true,
+        "state": {
+          "count": 1,
+          "item_total": 1,
+          "items": [
+            {
+              "created_at": 1797107075180,
+              "id": "01a26bed-c86c-7001-9f31-37b5cd2f173f",
+              "title": "milk"
+            }
+          ],
+          "route": "Home",
+          "ticker": {
+            "count": 0,
+            "running": false
+          }
+        }
+      },
+      {
+        "input": {
+          "$restart": true
+        },
+        "line": 3,
+        "mutations": [],
+        "rev": 0,
+        "settled": true,
+        "state": {
+          "count": 1,
+          "item_total": 1,
+          "items": [
+            {
+              "created_at": 1797107075180,
+              "id": "01a26bed-c86c-7001-9f31-37b5cd2f173f",
+              "title": "milk"
+            }
+          ],
+          "route": "Home",
+          "ticker": {
+            "count": 0,
+            "running": false
+          }
+        }
+      }
+    ]
+  },
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

@@ -1,0 +1,32 @@
+{
+  "command": "build",
+  "duration_ms": 391,
+  "error": {
+    "choices": [],
+    "code": "E_CARGO_FAILED",
+    "details": {
+      "diagnostics": [
+        {
+          "column": 5,
+          "file": "crates/core/src/app.rs",
+          "generated": false,
+          "line": 189,
+          "message": "mismatched types",
+          "notes": [],
+          "severity": "error"
+        }
+      ]
+    },
+    "excerpt": [
+      "   Compiling demo-core v0.1.0 (/tmp/rmp-m1/demo/crates/core)",
+      "error: could not compile `demo-core` (lib) due to 1 previous error"
+    ],
+    "hint": null,
+    "log": ".rmp/logs/build-20261212T202710Z.log",
+    "message": "cargo rustc failed for the core library: crates/core/src/app.rs:189: mismatched types"
+  },
+  "ok": false,
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

@@ -1,0 +1,57 @@
+{
+  "command": "run",
+  "duration_ms": 5290,
+  "ok": true,
+  "result": {
+    "app": ".rmp/dd/macos/Build/Products/Debug/Demo.app",
+    "bundle_id": "dev.rmptest.demo",
+    "data_dir": "/tmp/rmp-m1/demo/.rmp/run/macos/debug/data",
+    "init_ms": 8,
+    "launch_args": [
+      "rmp-data-dir=/tmp/rmp-m1/demo/.rmp/run/macos/debug/data",
+      "rmp-launch-id=961802da-c152-40a2-9aa1-df38ebaa7725",
+      "rmp-dump-state=1"
+    ],
+    "launched": true,
+    "pid": 66117,
+    "platform": "macos",
+    "ready": true,
+    "rev": 0,
+    "settled": true,
+    "state": {
+      "count": 0,
+      "item_total": 0,
+      "items": [],
+      "route": "Home",
+      "ticker": {
+        "count": 0,
+        "running": false
+      }
+    },
+    "steps": [
+      {
+        "ms": 4873,
+        "name": "build",
+        "status": "ok"
+      },
+      {
+        "ms": 83,
+        "name": "launch",
+        "status": "ok"
+      },
+      {
+        "ms": 290,
+        "name": "ready",
+        "status": "ok"
+      },
+      {
+        "ms": 0,
+        "name": "settled",
+        "status": "ok"
+      }
+    ]
+  },
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

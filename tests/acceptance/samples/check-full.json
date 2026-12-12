@@ -1,0 +1,79 @@
+{
+  "command": "check",
+  "duration_ms": 66431,
+  "ok": true,
+  "result": {
+    "steps": [
+      {
+        "id": "config",
+        "ms": 0,
+        "status": "ok"
+      },
+      {
+        "id": "gen",
+        "ms": 1,
+        "status": "ok"
+      },
+      {
+        "id": "rules",
+        "ms": 0,
+        "status": "ok"
+      },
+      {
+        "id": "fmt",
+        "log": ".rmp/logs/check-20261212T202315Z.log",
+        "ms": 66,
+        "status": "ok"
+      },
+      {
+        "id": "clippy",
+        "log": ".rmp/logs/check-20261212T202315Z.log",
+        "ms": 5384,
+        "status": "ok"
+      },
+      {
+        "id": "test",
+        "log": ".rmp/logs/check-20261212T202315Z.log",
+        "ms": 3484,
+        "status": "ok"
+      },
+      {
+        "id": "bindings",
+        "log": ".rmp/logs/check-20261212T202315Z.log",
+        "ms": 727,
+        "status": "ok"
+      },
+      {
+        "id": "swift-package",
+        "log": ".rmp/logs/check-20261212T202315Z.log",
+        "ms": 30506,
+        "status": "ok"
+      },
+      {
+        "id": "app-macos",
+        "log": ".rmp/logs/check-20261212T202315Z.log",
+        "ms": 7590,
+        "status": "ok"
+      },
+      {
+        "id": "app-ios",
+        "log": ".rmp/logs/check-20261212T202315Z.log",
+        "ms": 18627,
+        "status": "ok"
+      }
+    ],
+    "summary": {
+      "fail": 0,
+      "ok": 10,
+      "skipped": 0
+    }
+  },
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": [
+    {
+      "code": "W_LINK_CHANGED",
+      "message": "rmp.lock [link] gained library iconv (commit rmp.lock)"
+    }
+  ]
+}

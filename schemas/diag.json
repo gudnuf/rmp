@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/diag.json",
+  "title": "rmp diag result",
+  "type": "object",
+  "required": [
+    "data_dir",
+    "process",
+    "ready",
+    "last_panic",
+    "state",
+    "diagnostics"
+  ],
+  "properties": {
+    "data_dir": {
+      "type": "string"
+    },
+    "process": {
+      "type": "object",
+      "required": [
+        "pid",
+        "alive"
+      ],
+      "properties": {
+        "pid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "alive": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ready": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "last_panic": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "state": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "diagnostics": {
+      "type": [
+        "object",
+        "null"
+      ]
+    }
+  }
+}

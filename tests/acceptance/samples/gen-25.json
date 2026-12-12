@@ -1,0 +1,27 @@
+{
+  "command": "gen",
+  "duration_ms": 2,
+  "error": {
+    "choices": [],
+    "code": "E_GEN_DRIFT",
+    "details": {},
+    "excerpt": [],
+    "hint": "rmp gen",
+    "log": null,
+    "message": "1 generated file(s) differ from a fresh render (first: apple/project.yml modified)"
+  },
+  "ok": false,
+  "result": {
+    "drift": [
+      {
+        "advice": "put Info.plist keys, entitlements, frameworks and build settings in rmp.toml [apple.*], then run rmp gen",
+        "kind": "modified",
+        "path": "apple/project.yml"
+      }
+    ],
+    "unchanged": 9
+  },
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

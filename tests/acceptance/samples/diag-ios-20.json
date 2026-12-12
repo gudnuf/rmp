@@ -1,0 +1,98 @@
+{
+  "command": "diag",
+  "duration_ms": 373,
+  "ok": true,
+  "result": {
+    "data_dir": "/Users/user/Library/Developer/CoreSimulator/Devices/0816CD08-D25F-42D9-A5F4-E469764A5A44/data/Containers/Data/Application/91C65009-D9B4-47A6-AF04-2B0B83D11679/Library/Application Support/dev.rmptest.demo",
+    "device": {
+      "device_id": "01a26bee-75b8-7000-8022-1e7538a77a03"
+    },
+    "diagnostics": {
+      "effects": [],
+      "fault": {
+        "backtrace": "   0: std::backtrace_rs::backtrace::libunwind::trace \u2026",
+        "id": "01a26bee-9ef4-7000-a54a-272f70ea319d",
+        "location": "/Users/user/rmp/crates/rmp-runtime/src/core.rs:145:5",
+        "message": "rmp debug panic (start)",
+        "origin": "Start",
+        "rev": 0,
+        "thread": "rmp-actor",
+        "ts": 1797107130100
+      },
+      "info": {
+        "device_id": "01a26bee-75b8-7000-8022-1e7538a77a03",
+        "ephemeral": false,
+        "runtime_version": "0.1.0"
+      },
+      "mailbox_depth": 0,
+      "rev": 0,
+      "ring": [
+        {
+          "kind": "warn",
+          "summary": "fault (Start): rmp debug panic (start)",
+          "ts": 1797107130102
+        }
+      ],
+      "state_json_bytes": 121,
+      "warnings": []
+    },
+    "last_panic": {
+      "backtrace": "   0: std::backtrace_rs::backtrace::libunwind::trace \u2026",
+      "id": "01a26bee-9ef4-7000-a54a-272f70ea319d",
+      "location": "/Users/user/rmp/crates/rmp-runtime/src/core.rs:145:5",
+      "message": "rmp debug panic (start)",
+      "origin": "Start",
+      "rev": 0,
+      "thread": "rmp-actor",
+      "ts": 1797107130100
+    },
+    "process": {
+      "alive": true,
+      "pid": 67206
+    },
+    "ready": {
+      "data_dir": "/Users/user/Library/Developer/CoreSimulator/Devices/0816CD08-D25F-42D9-A5F4-E469764A5A44/data/Containers/Data/Application/91C65009-D9B4-47A6-AF04-2B0B83D11679/Library/Application Support/dev.rmptest.demo",
+      "device_id": "01a26bee-75b8-7000-8022-1e7538a77a03",
+      "ephemeral": false,
+      "fault": "01a26bee-9ef4-7000-a54a-272f70ea319d",
+      "init_ms": 109,
+      "launch_id": "1ebc8666-6dd2-4b27-851b-6c0ef9d56d7e",
+      "pid": 67206,
+      "rev": 0,
+      "runtime": "0.1.0",
+      "settled": true,
+      "started_at": "2026-12-12T20:25:29.993Z"
+    },
+    "state": {
+      "age_ms": 439,
+      "fields": {
+        "count": 1,
+        "item_total": 1,
+        "items": 86,
+        "route": 6,
+        "ticker": 27
+      },
+      "json_bytes": 121,
+      "rev": 0,
+      "state": {
+        "count": 1,
+        "item_total": 1,
+        "items": [
+          {
+            "created_at": 1797107119556,
+            "id": "01a26bee-75c4-7001-af27-e5f88439c16f",
+            "title": "x"
+          }
+        ],
+        "route": "Home",
+        "ticker": {
+          "count": 0,
+          "running": false
+        }
+      }
+    }
+  },
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/bindings.json",
+  "title": "rmp bindings result (write, or --check)",
+  "type": "object",
+  "oneOf": [
+    {
+      "required": [
+        "changed",
+        "uniffi",
+        "library",
+        "contract",
+        "files"
+      ],
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "uniffi": {
+          "type": "string"
+        },
+        "library": {
+          "type": "string"
+        },
+        "contract": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "blake3"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "required": [
+        "drift"
+      ],
+      "properties": {
+        "drift": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "kind"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "modified",
+                  "missing",
+                  "stale"
+                ]
+              },
+              "advice": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

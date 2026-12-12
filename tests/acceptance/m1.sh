@@ -106,7 +106,12 @@ check() {  # check <test#> <name> <condition-cmd…>
 # Apple tools for the script's own use: never the devshell's xcrun, never a poisoned DEVELOPER_DIR.
 X() { env -u DEVELOPER_DIR -u SDKROOT /usr/bin/xcrun "$@"; }
 
-frontmost() { /usr/bin/lsappinfo info -only name "$(/usr/bin/lsappinfo front)" 2>/dev/null | sed 's/.*="\(.*\)"/\1/'; }
+frontmost() {  # "unknown" when the session has no foreground app (e.g. no GUI login)
+  local asn n
+  asn=$(/usr/bin/lsappinfo front 2>/dev/null)
+  n=$(/usr/bin/lsappinfo info -only name "$asn" 2>/dev/null | sed -n 's/.*="\(.*\)"/\1/p')
+  echo "${n:-unknown ($asn)}"
+}
 appsupport() { ls "$HOME/Library/Application Support" 2>/dev/null | sort; }
 
 cleanup() {
@@ -491,7 +496,8 @@ fi
 # ---- 1 JSON only (every command above, plus one run under a pseudo-terminal)
 if want 1; then
   RMP_OUTPUT=json script -q "$OUT/pty.txt" "$RMP" version > /dev/null 2>&1
-  pty=$(tr -d '\r' < "$OUT/pty.txt" | jq -es 'length == 1 and .[0].ok' 2> /dev/null)
+  # The pty echoes EOF from script's stdin as "^D" plus two backspaces; that is the terminal, not rmp.
+  pty=$(tr -d '\r' < "$OUT/pty.txt" | sed $'s/^\\^D\b\b//' | jq -es 'length == 1 and .[0].ok' 2> /dev/null)
   if [[ $JSON_VIOLATIONS == 0 && "$pty" == true ]]; then result 1 PASS "JSON only ($N commands, plus a pty)"; else result 1 FAIL "JSON only" "violations=$(cat "$OUT/json-violations.txt" 2> /dev/null | tr '\n' ' ') pty=$pty"; fi
 fi
 

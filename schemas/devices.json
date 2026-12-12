@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/devices.json",
+  "title": "rmp devices result",
+  "type": "object",
+  "oneOf": [
+    {
+      "required": [
+        "devices",
+        "project"
+      ],
+      "properties": {
+        "devices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "udid",
+              "name",
+              "runtime",
+              "state",
+              "kind",
+              "owned"
+            ]
+          }
+        },
+        "project": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    {
+      "required": [
+        "deleted"
+      ],
+      "properties": {
+        "deleted": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  ]
+}

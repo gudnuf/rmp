@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/shot.json",
+  "title": "rmp shot result",
+  "type": "object",
+  "required": [
+    "path",
+    "width",
+    "height",
+    "device",
+    "rev"
+  ],
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "device": {
+      "type": "string"
+    },
+    "rev": {}
+  }
+}

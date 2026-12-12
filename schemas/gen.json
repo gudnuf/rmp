@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/gen.json",
+  "title": "rmp gen result (write, or --check)",
+  "type": "object",
+  "oneOf": [
+    {
+      "required": [
+        "written",
+        "removed",
+        "unchanged"
+      ],
+      "properties": {
+        "written": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unchanged": {
+          "type": "integer"
+        }
+      }
+    },
+    {
+      "required": [
+        "drift"
+      ],
+      "properties": {
+        "drift": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "kind"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "modified",
+                  "missing",
+                  "stale"
+                ]
+              },
+              "advice": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "unchanged": {
+          "type": "integer"
+        }
+      }
+    }
+  ]
+}

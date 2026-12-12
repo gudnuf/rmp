@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/damsac/rmp/schemas/drive.json",
+  "title": "rmp drive result",
+  "type": "object",
+  "required": [
+    "steps"
+  ],
+  "properties": {
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "line",
+          "input",
+          "rev",
+          "settled",
+          "mutations"
+        ],
+        "properties": {
+          "line": {
+            "type": "integer"
+          },
+          "rev": {
+            "type": "integer"
+          },
+          "settled": {
+            "type": "boolean"
+          },
+          "mutations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {}
+        }
+      }
+    },
+    "final": {
+      "type": "object",
+      "required": [
+        "rev",
+        "state"
+      ]
+    },
+    "effects_running": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "foreground",
+              "daemon"
+            ]
+          }
+        }
+      }
+    },
+    "fault": {},
+    "state_json_bytes": {
+      "type": "integer"
+    }
+  },
+  "if": {
+    "not": {
+      "required": [
+        "fault"
+      ]
+    }
+  },
+  "then": {
+    "required": [
+      "final",
+      "effects_running",
+      "state_json_bytes"
+    ]
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "command": "build",
+  "duration_ms": 15354,
+  "ok": true,
+  "result": {
+    "artifacts": {
+      "app": null,
+      "staticlib": "target/aarch64-apple-ios/debug/libdemo_core.a",
+      "xcframework": "apple/Packages/DemoCore/Artifacts/DemoCoreFFI.xcframework"
+    },
+    "link": {
+      "frameworks": [],
+      "libraries": [
+        "iconv"
+      ]
+    },
+    "profile": "debug",
+    "steps": [
+      {
+        "ms": 0,
+        "name": "gen",
+        "status": "unchanged"
+      },
+      {
+        "ms": 13553,
+        "name": "cargo",
+        "status": "ok"
+      },
+      {
+        "ms": 0,
+        "name": "link",
+        "status": "unchanged"
+      },
+      {
+        "ms": 1189,
+        "name": "bindings",
+        "status": "unchanged"
+      },
+      {
+        "ms": 523,
+        "name": "xcframework",
+        "status": "ok"
+      }
+    ],
+    "target": "ios-device"
+  },
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}

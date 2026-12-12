@@ -1,0 +1,25 @@
+{
+  "command": "new",
+  "duration_ms": 74020,
+  "ok": true,
+  "result": {
+    "bootstrap": {
+      "bindings": "ok",
+      "cargo_lock": "ok",
+      "devenv": "ok",
+      "flake_lock": "ok"
+    },
+    "bundle_id": "dev.rmptest.demo",
+    "files_written": 30,
+    "git": true,
+    "name": "demo",
+    "next": [
+      "rmp doctor --cwd demo",
+      "rmp run macos --cwd demo"
+    ],
+    "path": "/tmp/rmp-m1/demo"
+  },
+  "rmp": "0.1.0",
+  "schema": 1,
+  "warnings": []
+}
