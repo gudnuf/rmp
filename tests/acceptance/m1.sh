@@ -76,6 +76,10 @@ PIDS=()
 JSON_VIOLATIONS=0
 N=0
 
+# The script's own tools are macOS's: a devshell (poison has GNU sed first on PATH) must not change how the
+# test edits files. rmp's children are scrubbed by rmp; these are the harness's.
+sed() { /usr/bin/sed "$@"; }
+
 want() { [[ -z "$ONLY" || "$ONLY" == *",$1,"* ]]; }
 log() { echo "$*" >&2; }
 

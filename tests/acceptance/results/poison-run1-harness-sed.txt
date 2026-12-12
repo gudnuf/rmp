@@ -1,0 +1,41 @@
+PASS  2  scaffold (bootstrap.bindings ok)
+PASS  3  hyphenated name
+PASS  4  deterministic
+PASS  5  doctor (+ DEVELOPER_DIR scrubbed)
+PASS  6  check --full
+PASS  12  coalescing test ran in check (test step ok)
+FAIL  7  check --full catches a view that reads a renamed field  rc=0 {"command":"check","duration_ms":12643,"ok":true,"result":{"steps":[{"id":"config","ms":0,"status":"ok"},{"id":"gen","ms":1,"status":"ok"},{"id":"rules","ms":1,"status":"ok"},{"id":"fmt","log":".rmp/logs/check-20261212T204211Z.log","ms":105,"status":"ok"},{"id":"clippy","log":".rmp/logs/check-20261212T204211Z.log","ms":760,"status":"ok"},{"id":"test","log":".rmp/logs/check-20261212T204211Z.log","ms":2155,"status":"ok"},{"id":"bindings","log":".rmp/logs/check-20261212T204211Z.log","ms":2248,"status":"ok"},{"id":"swift-package","log":".rmp/logs/check-20261212T204211Z.log","ms":2855,"status":"ok"},{"id":"app-macos","log":".rmp/logs/check-20261212T204211Z.log","ms":1425,"status":"ok"},{"id":"app-ios","log":".rmp/logs/check-20261212T204211Z.log","ms":3051,"status":"ok"}],"summary":{"fail":0,"ok":10,"skipped":0}},"rmp":"0.1.0","schema":1,"warnings":[{"code":"W_ENV_SCRUBBED","message":"removed from child environments: AR CARGO_BUILD_TARGET CARGO_TARGET_DIR CC CFLAGS CPATH CXX DEVELOPER_DIR IN_NIX_SHELL IPHONEOS_DEPLOYMENT_TARGET LD LIBRARY_PATH MACOSX_DEPLOYMENT_TARGET NIX_BINTOOLS NIX_CC NIX_CFLAGS_COMPILE NIX_LDFLAGS RANLIB RUSTC_WRAPPER RUSTFLAGS SDKROOT"}]} 
+PASS  8  drive: state survives restart
+PASS  9  drive: settled with a daemon running, under 5 s (1s)
+PASS  10  drive: bad action
+PASS  11  drive: streaming and cancel
+PASS  13  drive: fault
+PASS  14  run macos
+REPORT  14  frontmost app before/after rmp run macos  before=unknown ([ NULL ] ) after=unknown ([ NULL ] ) 
+PASS  15  run ios
+PASS  16  run ios: act and verify in one call
+PASS  17  run ios: persistence
+PASS  18  ephemeral
+PASS  19  screenshot
+PASS  20  panic containment (ios)
+REPORT  20  fault screen for the operator  $WORK/demo/.rmp/shots/fault-screen.png 
+PASS  21  macos: act+verify, persistence, panic
+PASS  22  run macos --release
+PASS  23  two apps, two data dirs
+FAIL  24  stale core   true {"command":"run","duration_ms":4894,"ok":true,"result":{"app":".rmp/dd/macos/Build/Products/Debug/Demo.app","bundle_id":"dev.rmptest.demo","data_dir":"$WORK/demo/.rmp/run/macos/debug/data","init_ms":5,"launch_args":["rmp-data-dir=$WORK/demo/.rmp/run/macos/debug/data","rmp-launch-id=c945898e-1947-420d-b46f-220fe4a0c37f","rmp-dump-state=1"],"launched":true,"pid":90385,"platform":"macos","ready":true,"rev":0,"settled":true,"state":{"count":1,"item_total":1,"items":[{"created_at":1797108205410,"id":"01a26bff-0762-7001-8c3c-9ce467c0cde6","title":"x"}],"route":"Home","ticker":{"count":0,"running":false}},"steps":[{"ms":4567,"name":"build","status":"ok"},{"ms":75,"name":"launch","status":"ok"},{"ms":159,"name":"ready","status":"ok"},{"ms":0,"name":"settled","status":"ok"}]},"rmp":"0.1.0","schema":1,"warnings":[{"code":"W_ENV_SCRUBBED","message":"removed from child environments: AR CARGO_BUILD_TARGET CARGO_TARGET_DIR CC CFLAGS CPATH CXX DEVELOPER_DIR IN_NIX_SHELL IPHONEOS_DEPLOYMENT_TARGET LD LIBRARY_PATH MACOSX_DEPLOYMENT_TARGET NIX_BINTOOLS NIX_CC NIX_CFLAGS_COMPILE NIX_LDFLAGS RANLIB RUSTC_WRAPPER RUSTFLAGS SDKROOT"}]} 
+PASS  25  gen drift
+FAIL  26  Info.plist from rmp.toml  plist= {"command":"build","duration_ms":5778,"ok":true,"result":{"artifacts":{"app":".rmp/dd/ios/Build/Products/Debug-iphonesimulator/Demo.app","staticlib":"target/aarch64-apple-ios-sim/debug/libdemo_core.a","xcframework":"apple/Packages/DemoCore/Artifacts/DemoCoreFFI.xcframework"},"link":{"frameworks":[],"libraries":["iconv"]},"profile":"debug","steps":[{"ms":1,"name":"gen","status":"unchanged"},{"ms":1745,"name":"cargo","status":"ok"},{"ms":0,"name":"link","status":"unchanged"},{"ms":1893,"name":"bindings","status":"unchanged"},{"ms":647,"name":"xcframework","status":"ok"},{"ms":0,"name":"xcodegen","status":"cached"},{"ms":1399,"name":"xcodebuild","status":"ok"}],"target":"ios-sim"},"rmp":"0.1.0","schema":1,"warnings":[{"code":"W_ENV_SCRUBBED","message":"removed from child environments: AR CARGO_BUILD_TARGET CARGO_TARGET_DIR CC CFLAGS CPATH CXX DEVELOPER_DIR IN_NIX_SHELL IPHONEOS_DEPLOYMENT_TARGET LD LIBRARY_PATH MACOSX_DEPLOYMENT_TARGET NIX_BINTOOLS NIX_CC NIX_CFLAGS_COMPILE NIX_LDFLAGS RANLIB RUSTC_WRAPPER RUSTFLAGS SDKROOT"}]} 
+FAIL  27  bindings drift   true  {"command":"run","duration_ms":4482,"ok":true,"result":{"app":".rmp/dd/macos/Build/Products/Debug/Demo.app","bundle_id":"dev.rmptest.demo","data_dir":"$WORK/demo/.rmp/run/macos/debug/data","init_ms":7,"launch_args":["rmp-data-dir=$WORK/demo/.rmp/run/macos/debug/data","rmp-launch-id=244c056c-4e0f-4641-9dd5-715d73f0d93d","rmp-dump-state=1"],"launched":true,"pid":90577,"platform":"macos","ready":true,"rev":0,"settled":true,"state":{"count":1,"item_total":1,"items":[{"created_at":1797108205410,"id":"01a26bff-0762-7001-8c3c-9ce467c0cde6","title":"x"}],"route":"Home","ticker":{"count":0,"running":false}},"steps":[{"ms":4267,"name":"build","status":"ok"},{"ms":67,"name":"launch","status":"ok"},{"ms":109,"name":"ready","status":"ok"},{"ms":0,"name":"settled","status":"ok"}]},"rmp":"0.1.0","schema":1,"warnings":[{"code":"W_ENV_SCRUBBED","message":"removed from child environments: AR CARGO_BUILD_TARGET CARGO_TARGET_DIR CC CFLAGS CPATH CXX DEVELOPER_DIR IN_NIX_SHELL IPHONEOS_DEPLOYMENT_TARGET LD LIBRARY_PATH MACOSX_DEPLOYMENT_TARGET NIX_BINTOOLS NIX_CC NIX_CFLAGS_COMPILE NIX_LDFLAGS RANLIB RUSTC_WRAPPER RUSTFLAGS SDKROOT"}]} 
+PASS  28  compile errors are structured
+FAIL  29  native link + host C build dep  false false true sysroot_warnings=0 {"command":"build","duration_ms":4646,"ok":true,"result":{"artifacts":{"app":".rmp/dd/ios/Build/Products/Debug-iphonesimulator/Demo.app","staticlib":"target/aarch64-apple-ios-sim/debug/libdemo_core.a","xcframework":"apple/Packages/DemoCore/Artifacts/DemoCoreFFI.xcframework"},"link":{"frameworks":[],"libraries":["iconv"]},"profile":"debug","steps":[{"ms":0,"name":"gen","status":"unchanged"},{"ms":1229,"name":"cargo","status":"ok"},{"ms":0,"name":"link","status":"unchanged"},{"ms":843,"name":"bindings","status":"unchanged"},{"ms":729,"name":"xcframework","status":"ok"},{"ms":0,"name":"xcodegen","status":"cached"},{"ms":1710,"name":"xcodebuild","status":"ok"}],"target":"ios-sim"},"rmp":"0.1.0","schema":1,"warnings":[{"code":"W_ENV_SCRUBBED","message":"removed from child environments: AR CARGO_BUILD_TARGET CARGO_TARGET_DIR CC CFLAGS CPATH CXX DEVELOPER_DIR IN_NIX_SHELL IPHONEOS_DEPLOYMENT_TARGET LD LIBRARY_PATH MACOSX_DEPLOYMENT_TARGET NIX_BINTOOLS NIX_CC NIX_CFLAGS_COMPILE NIX_LDFLAGS RANLIB RUSTC_WRAPPER RUSTFLAGS SDKROOT"}]} 
+PASS  31  sql outside store
+PASS  32  device slice
+PASS  33  device ambiguity
+PASS  34  lock
+FAIL  35  add a crate; --locked  true  {"command":"check","duration_ms":4723,"ok":true,"result":{"steps":[{"id":"config","ms":0,"status":"ok"},{"id":"gen","ms":1,"status":"ok"},{"id":"rules","ms":0,"status":"ok"},{"id":"fmt","log":".rmp/logs/check-20261212T204546Z.log","ms":56,"status":"ok"},{"id":"clippy","log":".rmp/logs/check-20261212T204546Z.log","ms":467,"status":"ok"},{"id":"test","log":".rmp/logs/check-20261212T204546Z.log","ms":2619,"status":"ok"},{"id":"bindings","log":".rmp/logs/check-20261212T204546Z.log","ms":1539,"status":"ok"}],"summary":{"fail":0,"ok":7,"skipped":0}},"rmp":"0.1.0","schema":1,"warnings":[{"code":"W_ENV_SCRUBBED","message":"removed from child environments: AR CARGO_BUILD_TARGET CARGO_TARGET_DIR CC CFLAGS CPATH CXX DEVELOPER_DIR IN_NIX_SHELL IPHONEOS_DEPLOYMENT_TARGET LD LIBRARY_PATH MACOSX_DEPLOYMENT_TARGET NIX_BINTOOLS NIX_CC NIX_CFLAGS_COMPILE NIX_LDFLAGS RANLIB RUSTC_WRAPPER RUSTFLAGS SDKROOT"}]} 
+PASS  36  no-op run ios 2693 ms (target 10000)
+PASS  37  edit-and-run ios 5296 ms (target 30000)
+PASS  38  reserved names
+PASS  39  version pin (re-exec devshell rmp)
+PASS  1  JSON only (48 commands, plus a pty)
+== mode poison: 32 passed, 6 failed, 434s; results in $WORK/out/results.txt
