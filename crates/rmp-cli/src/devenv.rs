@@ -15,7 +15,6 @@ use std::time::Duration;
 pub struct DevEnv {
     /// `cached` | `loaded` | `inherit` | `none` (no flake.nix).
     pub source: &'static str,
-    pub nix: Option<PathBuf>,
     pub tools: Tools,
     /// The devshell's `rmp`, if it has one.
     pub rmp: Option<PathBuf>,
@@ -50,26 +49,44 @@ pub fn load(root: &Path, pass: &[String], path_tools: &[String], log: &Log) -> R
     let has_flake = root.join("flake.nix").is_file();
     if inherit || !has_flake {
         if std::env::var_os("IN_NIX_SHELL").is_none() && has_flake {
-            warn("W_NOT_IN_DEVSHELL", "RMP_DEVENV=inherit but IN_NIX_SHELL is not set; tools come from the inherited PATH");
+            warn(
+                "W_NOT_IN_DEVSHELL",
+                "RMP_DEVENV=inherit but IN_NIX_SHELL is not set; tools come from the inherited PATH",
+            );
         }
         let path = std::env::var("PATH").unwrap_or_default();
         let tools = resolve(&path, &BTreeMap::new(), pass, path_tools);
-        return Ok(DevEnv { source: if inherit { "inherit" } else { "none" }, nix: find_nix(), rmp: None, tools });
+        return Ok(DevEnv {
+            source: if inherit { "inherit" } else { "none" },
+            rmp: None,
+            tools,
+        });
     }
     let nix = find_nix().ok_or_else(|| {
-        CliError::new("E_NIX_MISSING", "nix was not found on PATH or in the standard profile locations")
-            .hint("install Nix (https://nixos.org/download), then re-run")
+        CliError::new(
+            "E_NIX_MISSING",
+            "nix was not found on PATH or in the standard profile locations",
+        )
+        .hint("install Nix (https://nixos.org/download), then re-run")
     })?;
     let cache_dir = root.join(".rmp/devenv");
     let cache = cache_dir.join(format!("{}.json", key(root)));
-    let (vars, source) = match std::fs::read(&cache).ok().and_then(|b| serde_json::from_slice::<BTreeMap<String, String>>(&b).ok()) {
+    let (vars, source) = match std::fs::read(&cache)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<BTreeMap<String, String>>(&b).ok())
+    {
         Some(v) => (v, "cached"),
         None => {
             let started = std::time::Instant::now();
             crate::output::step("devenv", "nix print-dev-env", "…", None);
             let out = run(
                 &Cmd::new(&nix, Env::Inherit)
-                    .args(["--extra-experimental-features", "nix-command flakes", "print-dev-env", "--json"])
+                    .args([
+                        "--extra-experimental-features",
+                        "nix-command flakes",
+                        "print-dev-env",
+                        "--json",
+                    ])
                     .arg(root.as_os_str())
                     .cwd(root)
                     .timeout(Duration::from_secs(1800)),
@@ -77,13 +94,20 @@ pub fn load(root: &Path, pass: &[String], path_tools: &[String], log: &Log) -> R
                 log,
             )?;
             if !out.ok() {
-                return Err(CliError::new("E_DEVENV_FAILED", "nix print-dev-env failed for this project")
-                    .hint("nix develop --command true   # to see the full error")
-                    .log(log.shown(Some(root)))
-                    .excerpt(out.stderr_tail.clone()));
+                return Err(CliError::new(
+                    "E_DEVENV_FAILED",
+                    "nix print-dev-env failed for this project",
+                )
+                .hint("nix develop --command true   # to see the full error")
+                .log(log.shown(Some(root)))
+                .excerpt(out.stderr_tail.clone()));
             }
-            let v: Value = serde_json::from_slice(&out.stdout)
-                .map_err(|e| CliError::new("E_DEVENV_FAILED", format!("nix print-dev-env returned bad JSON: {e}")))?;
+            let v: Value = serde_json::from_slice(&out.stdout).map_err(|e| {
+                CliError::new(
+                    "E_DEVENV_FAILED",
+                    format!("nix print-dev-env returned bad JSON: {e}"),
+                )
+            })?;
             let mut vars = BTreeMap::new();
             if let Some(obj) = v["variables"].as_object() {
                 for (k, var) in obj {
@@ -104,17 +128,25 @@ pub fn load(root: &Path, pass: &[String], path_tools: &[String], log: &Log) -> R
             let _ = std::fs::write(&cache, serde_json::to_vec(&vars).unwrap_or_default());
             crate::output::step("devenv", "nix print-dev-env", "ok", Some(started));
             // flake.lock may have just been written; re-key so the next run hits the cache.
-            let _ = std::fs::write(cache_dir.join(format!("{}.json", key(root))), serde_json::to_vec(&vars).unwrap_or_default());
+            let _ = std::fs::write(
+                cache_dir.join(format!("{}.json", key(root))),
+                serde_json::to_vec(&vars).unwrap_or_default(),
+            );
             (vars, "loaded")
         }
     };
     let path = vars.get("PATH").cloned().unwrap_or_default();
     let tools = resolve(&path, &vars, pass, path_tools);
     let rmp = which_in(&path, "rmp");
-    Ok(DevEnv { source, nix: Some(nix), tools, rmp })
+    Ok(DevEnv { source, tools, rmp })
 }
 
-fn resolve(path: &str, devshell: &BTreeMap<String, String>, pass: &[String], path_tools: &[String]) -> Tools {
+fn resolve(
+    path: &str,
+    devshell: &BTreeMap<String, String>,
+    pass: &[String],
+    path_tools: &[String],
+) -> Tools {
     let cargo = which_in(path, "cargo");
     // Prefer the tools that sit next to cargo (one toolchain), then the rest of PATH.
     let sibling = |name: &str| {
@@ -142,13 +174,20 @@ fn resolve(path: &str, devshell: &BTreeMap<String, String>, pass: &[String], pat
         cargo,
         path_tool_dirs,
         search_path: path.to_owned(),
-        devshell_vars: devshell.iter().filter(|(k, _)| crate::env::pass_matches(pass, k)).map(|(k, v)| (k.clone(), v.clone())).collect(),
+        devshell_vars: devshell
+            .iter()
+            .filter(|(k, _)| crate::env::pass_matches(pass, k))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect(),
     }
 }
 
 /// The version this process reports (overridable for the version-pin acceptance test).
 pub fn own_version() -> String {
-    std::env::var("RMP_VERSION_OVERRIDE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| VERSION.to_owned())
+    std::env::var("RMP_VERSION_OVERRIDE")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| VERSION.to_owned())
 }
 
 fn major_minor(v: &str) -> String {
@@ -167,7 +206,11 @@ fn version_of(bin: &Path) -> Option<String> {
             }
         }
     }
-    let out = std::process::Command::new(&real).args(["version", "--json"]).env_remove("RMP_VERSION_OVERRIDE").output().ok()?;
+    let out = std::process::Command::new(&real)
+        .args(["version", "--json"])
+        .env_remove("RMP_VERSION_OVERRIDE")
+        .output()
+        .ok()?;
     let v: Value = serde_json::from_slice(&out.stdout).ok()?;
     v["rmp"].as_str().map(str::to_owned)
 }
@@ -177,12 +220,18 @@ pub fn maybe_reexec(dev: &DevEnv) -> Result<()> {
     if std::env::var_os("RMP_REEXEC").is_some() {
         return Ok(());
     }
-    let Some(theirs) = dev.rmp.as_ref() else { return Ok(()) };
-    let me = std::env::current_exe().ok().and_then(|p| std::fs::canonicalize(p).ok());
+    let Some(theirs) = dev.rmp.as_ref() else {
+        return Ok(());
+    };
+    let me = std::env::current_exe()
+        .ok()
+        .and_then(|p| std::fs::canonicalize(p).ok());
     if me.is_some() && me == std::fs::canonicalize(theirs).ok() {
         return Ok(());
     }
-    let Some(their_version) = version_of(theirs) else { return Ok(()) };
+    let Some(their_version) = version_of(theirs) else {
+        return Ok(());
+    };
     if major_minor(&their_version) == major_minor(&own_version()) {
         return Ok(());
     }
@@ -192,13 +241,22 @@ pub fn maybe_reexec(dev: &DevEnv) -> Result<()> {
         .env("RMP_REEXEC", "1")
         .env_remove("RMP_VERSION_OVERRIDE")
         .exec();
-    Err(CliError::new("E_INTERNAL", format!("re-exec of {} failed: {err}", theirs.display())))
+    Err(CliError::new(
+        "E_INTERNAL",
+        format!("re-exec of {} failed: {err}", theirs.display()),
+    ))
 }
 
 pub fn need<'a>(tool: &'a Option<PathBuf>, name: &str, search: &str) -> Result<&'a PathBuf> {
     tool.as_ref().ok_or_else(|| {
-        CliError::new("E_TOOL_MISSING", format!("{name} was not found in the project's devshell"))
-            .hint("rmp doctor")
-            .detail("searched", search.split(':').take(12).collect::<Vec<_>>().join(":"))
+        CliError::new(
+            "E_TOOL_MISSING",
+            format!("{name} was not found in the project's devshell"),
+        )
+        .hint("rmp doctor")
+        .detail(
+            "searched",
+            search.split(':').take(12).collect::<Vec<_>>().join(":"),
+        )
     })
 }

@@ -15,7 +15,13 @@ pub fn acquire(root: &Path, command: &str, wait: Duration) -> Result<ProjectLock
     let dir = root.join(".rmp");
     std::fs::create_dir_all(&dir).map_err(|e| CliError::io(dir.display(), e))?;
     let path = dir.join("lock");
-    let mut file = OpenOptions::new().create(true).truncate(false).read(true).write(true).open(&path).map_err(|e| CliError::io(path.display(), e))?;
+    let mut file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(&path)
+        .map_err(|e| CliError::io(path.display(), e))?;
     let started = Instant::now();
     let mut announced = false;
     loop {
@@ -26,13 +32,21 @@ pub fn acquire(root: &Path, command: &str, wait: Duration) -> Result<ProjectLock
                 let _ = file.seek(std::io::SeekFrom::Start(0));
                 let _ = file.read_to_string(&mut holder);
                 if !announced {
-                    crate::output::step("lock", &format!("waiting for {}", holder.trim()), "…", None);
+                    crate::output::step(
+                        "lock",
+                        &format!("waiting for {}", holder.trim()),
+                        "…",
+                        None,
+                    );
                     announced = true;
                 }
                 if started.elapsed() >= wait {
-                    return Err(CliError::new("E_LOCKED", format!("another rmp command holds {}", path.display()))
-                        .hint("wait for it to finish, then re-run")
-                        .detail("holder", holder.trim()));
+                    return Err(CliError::new(
+                        "E_LOCKED",
+                        format!("another rmp command holds {}", path.display()),
+                    )
+                    .hint("wait for it to finish, then re-run")
+                    .detail("holder", holder.trim()));
                 }
                 std::thread::sleep(Duration::from_millis(200));
             }

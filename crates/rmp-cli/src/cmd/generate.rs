@@ -33,7 +33,13 @@ impl Report {
 }
 
 /// Render G and D files. With `check`, compare only.
-pub fn run(root: &Path, cfg: &RmpToml, names: &Names, check: bool, prune_link: bool) -> Result<Report> {
+pub fn run(
+    root: &Path,
+    cfg: &RmpToml,
+    names: &Names,
+    check: bool,
+    prune_link: bool,
+) -> Result<Report> {
     let fields = statefields::read(root)?;
     let old = RmpLock::load(root);
     let link = match (&old, prune_link) {
@@ -43,30 +49,59 @@ pub fn run(root: &Path, cfg: &RmpToml, names: &Names, check: bool, prune_link: b
     let ctx = template::context(cfg, names, &fields, &link, None);
     let files = template::render(&[Class::G, Class::D], &ctx)?;
     let generated: BTreeSet<String> = files.iter().map(|f| f.path.clone()).collect();
-    let lock = RmpLock { rmp: VERSION.to_owned(), template: TEMPLATE.to_owned(), generated: generated.iter().cloned().collect(), link };
+    let lock = RmpLock {
+        rmp: VERSION.to_owned(),
+        template: TEMPLATE.to_owned(),
+        generated: generated.iter().cloned().collect(),
+        link,
+    };
     let stale: Vec<String> = old
         .as_ref()
-        .map(|o| o.generated.iter().filter(|p| !generated.contains(*p) && root.join(p).exists()).cloned().collect())
+        .map(|o| {
+            o.generated
+                .iter()
+                .filter(|p| !generated.contains(*p) && root.join(p).exists())
+                .cloned()
+                .collect()
+        })
         .unwrap_or_default();
 
     let mut r = Report::default();
     if check {
         for f in &files {
             match std::fs::read(root.join(&f.path)) {
-                Err(_) => r.drift.push(Drift { path: f.path.clone(), kind: "missing", advice: Some("run rmp gen") }),
-                Ok(b) if b != f.bytes => {
-                    r.drift.push(Drift { path: f.path.clone(), kind: "modified", advice: template::drift_advice(&f.path, f.class) })
-                }
+                Err(_) => r.drift.push(Drift {
+                    path: f.path.clone(),
+                    kind: "missing",
+                    advice: Some("run rmp gen"),
+                }),
+                Ok(b) if b != f.bytes => r.drift.push(Drift {
+                    path: f.path.clone(),
+                    kind: "modified",
+                    advice: template::drift_advice(&f.path, f.class),
+                }),
                 Ok(_) => r.unchanged += 1,
             }
         }
         match &old {
-            None => r.drift.push(Drift { path: "rmp.lock".into(), kind: "missing", advice: Some("run rmp gen") }),
-            Some(o) if o != &lock => r.drift.push(Drift { path: "rmp.lock".into(), kind: "modified", advice: None }),
+            None => r.drift.push(Drift {
+                path: "rmp.lock".into(),
+                kind: "missing",
+                advice: Some("run rmp gen"),
+            }),
+            Some(o) if o != &lock => r.drift.push(Drift {
+                path: "rmp.lock".into(),
+                kind: "modified",
+                advice: None,
+            }),
             Some(_) => r.unchanged += 1,
         }
         for p in stale {
-            r.drift.push(Drift { path: p, kind: "stale", advice: Some("no longer generated; run rmp gen to remove it") });
+            r.drift.push(Drift {
+                path: p,
+                kind: "stale",
+                advice: Some("no longer generated; run rmp gen to remove it"),
+            });
         }
         return Ok(r);
     }
@@ -127,7 +162,12 @@ pub fn command(p: &crate::project::Project, check: bool, prune_link: bool) -> Re
             let first = &r.drift[0];
             return Err(CliError::new(
                 "E_GEN_DRIFT",
-                format!("{} generated file(s) differ from a fresh render (first: {} {})", r.drift.len(), first.path, first.kind),
+                format!(
+                    "{} generated file(s) differ from a fresh render (first: {} {})",
+                    r.drift.len(),
+                    first.path,
+                    first.kind
+                ),
             )
             .hint("rmp gen")
             .result(result));

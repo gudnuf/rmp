@@ -22,7 +22,10 @@ thread_local! {
 
 /// Record a warning for the envelope (duplicates are dropped).
 pub fn warn(code: &str, message: impl Into<String>) {
-    let w = Warning { code: code.to_owned(), message: message.into() };
+    let w = Warning {
+        code: code.to_owned(),
+        message: message.into(),
+    };
     WARNINGS.with(|ws| {
         let mut ws = ws.borrow_mut();
         if !ws.contains(&w) {
@@ -33,10 +36,6 @@ pub fn warn(code: &str, message: impl Into<String>) {
 
 pub fn take_warnings() -> Vec<Warning> {
     WARNINGS.with(|ws| std::mem::take(&mut *ws.borrow_mut()))
-}
-
-pub fn has_warning(code: &str) -> bool {
-    WARNINGS.with(|ws| ws.borrow().iter().any(|w| w.code == code))
 }
 
 /// JSON or human, decided once: flag, then `RMP_OUTPUT`, then whether stdout is a terminal.
@@ -56,7 +55,9 @@ pub fn json_mode(flag_json: bool, flag_human: bool) -> bool {
 
 /// A short progress line on stderr: `build  cargo rustc aarch64-apple-ios-sim … ok 12.3s`.
 pub fn step(scope: &str, what: &str, status: &str, started: Option<Instant>) {
-    let t = started.map(|s| format!(" {:.1}s", s.elapsed().as_secs_f64())).unwrap_or_default();
+    let t = started
+        .map(|s| format!(" {:.1}s", s.elapsed().as_secs_f64()))
+        .unwrap_or_default();
     let _ = writeln!(std::io::stderr(), "{scope:<8} {what} … {status}{t}");
 }
 
@@ -106,11 +107,20 @@ pub fn print(json: bool, v: &Value) {
     if v["ok"].as_bool() == Some(true) {
         let _ = writeln!(out, "ok: rmp {}", v["command"].as_str().unwrap_or(""));
         if !v["result"].is_null() {
-            let _ = writeln!(out, "{}", serde_json::to_string_pretty(&v["result"]).unwrap_or_default());
+            let _ = writeln!(
+                out,
+                "{}",
+                serde_json::to_string_pretty(&v["result"]).unwrap_or_default()
+            );
         }
     } else {
         let e = &v["error"];
-        let _ = writeln!(out, "error {}: {}", e["code"].as_str().unwrap_or(""), e["message"].as_str().unwrap_or(""));
+        let _ = writeln!(
+            out,
+            "error {}: {}",
+            e["code"].as_str().unwrap_or(""),
+            e["message"].as_str().unwrap_or("")
+        );
         if let Some(h) = e["hint"].as_str() {
             let _ = writeln!(out, "hint: {h}");
         }
@@ -121,10 +131,19 @@ pub fn print(json: bool, v: &Value) {
             let _ = writeln!(out, "  | {}", line.as_str().unwrap_or(""));
         }
         if let Some(r) = v.get("result") {
-            let _ = writeln!(out, "{}", serde_json::to_string_pretty(r).unwrap_or_default());
+            let _ = writeln!(
+                out,
+                "{}",
+                serde_json::to_string_pretty(r).unwrap_or_default()
+            );
         }
     }
     for w in v["warnings"].as_array().into_iter().flatten() {
-        let _ = writeln!(out, "warning {}: {}", w["code"].as_str().unwrap_or(""), w["message"].as_str().unwrap_or(""));
+        let _ = writeln!(
+            out,
+            "warning {}: {}",
+            w["code"].as_str().unwrap_or(""),
+            w["message"].as_str().unwrap_or("")
+        );
     }
 }

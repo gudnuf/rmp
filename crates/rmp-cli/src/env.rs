@@ -130,8 +130,20 @@ pub fn base(i: &EnvInputs) -> EnvMap {
             env.insert(k.into(), v.clone());
         }
     }
-    env.insert("TMPDIR".into(), parent.get("TMPDIR").cloned().unwrap_or_else(|| "/tmp".into()));
-    env.insert("LANG".into(), parent.get("LANG").cloned().unwrap_or_else(|| "en_US.UTF-8".into()));
+    env.insert(
+        "TMPDIR".into(),
+        parent
+            .get("TMPDIR")
+            .cloned()
+            .unwrap_or_else(|| "/tmp".into()),
+    );
+    env.insert(
+        "LANG".into(),
+        parent
+            .get("LANG")
+            .cloned()
+            .unwrap_or_else(|| "en_US.UTF-8".into()),
+    );
     for k in INHERIT_IF_SET {
         if let Some(v) = parent.get(*k) {
             env.insert((*k).into(), v.clone());
@@ -153,14 +165,19 @@ pub fn base(i: &EnvInputs) -> EnvMap {
         env.insert("DEVELOPER_DIR".into(), dd.display().to_string());
         env.insert(
             "LIBCLANG_PATH".into(),
-            dd.join("Toolchains/XcodeDefault.xctoolchain/usr/lib").display().to_string(),
+            dd.join("Toolchains/XcodeDefault.xctoolchain/usr/lib")
+                .display()
+                .to_string(),
         );
     }
     let h = host_triple();
     env.insert(format!("CC_{}", t_lower(h)), "/usr/bin/clang".into());
     env.insert(format!("CXX_{}", t_lower(h)), "/usr/bin/clang++".into());
     env.insert(format!("AR_{}", t_lower(h)), "/usr/bin/ar".into());
-    env.insert(format!("CARGO_TARGET_{}_LINKER", t_upper(h)), "/usr/bin/clang".into());
+    env.insert(
+        format!("CARGO_TARGET_{}_LINKER", t_upper(h)),
+        "/usr/bin/clang".into(),
+    );
     // cargo looks up subcommands and rustc through $CARGO_HOME/bin (rustup proxies) before PATH; pin rustc.
     if let Some(r) = &i.tools.rustc {
         env.insert("RUSTC".into(), r.display().to_string());
@@ -200,7 +217,10 @@ fn tool_path(t: &Tools) -> String {
             dirs.push(d.clone());
         }
     }
-    dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>().join(":")
+    dirs.iter()
+        .map(|d| d.display().to_string())
+        .collect::<Vec<_>>()
+        .join(":")
 }
 
 /// Extra variables for `cargo rustc --target <triple>` (10.2). `sdk_path` is the checked output of
@@ -212,8 +232,14 @@ pub fn target_vars(triple: &str, deployment: (&str, &str), sdk_path: &Path) -> E
     env.insert(format!("CC_{t}"), "/usr/bin/clang".into());
     env.insert(format!("CXX_{t}"), "/usr/bin/clang++".into());
     env.insert(format!("AR_{t}"), "/usr/bin/ar".into());
-    env.insert(format!("CARGO_TARGET_{}_LINKER", t_upper(triple)), "/usr/bin/clang".into());
-    env.insert(format!("BINDGEN_EXTRA_CLANG_ARGS_{t}"), format!("-isysroot {}", sdk_path.display()));
+    env.insert(
+        format!("CARGO_TARGET_{}_LINKER", t_upper(triple)),
+        "/usr/bin/clang".into(),
+    );
+    env.insert(
+        format!("BINDGEN_EXTRA_CLANG_ARGS_{t}"),
+        format!("-isysroot {}", sdk_path.display()),
+    );
     env
 }
 
@@ -277,7 +303,10 @@ mod tests {
     }
 
     fn clean_parent() -> BTreeMap<String, String> {
-        poisoned().into_iter().filter(|(k, _)| ["HOME", "USER", "PATH", "SSH_AUTH_SOCK"].contains(&k.as_str())).collect()
+        poisoned()
+            .into_iter()
+            .filter(|(k, _)| ["HOME", "USER", "PATH", "SSH_AUTH_SOCK"].contains(&k.as_str()))
+            .collect()
     }
 
     #[test]
@@ -294,12 +323,19 @@ mod tests {
         });
         // Spawn /usr/bin/env through the runner and compare what the child really sees.
         let dir = tempfile::tempdir().unwrap();
-        let out = run(&Cmd::new("/usr/bin/env", Env::Exact(env.clone())), true, &Log::new(dir.path().join("l"), false))
-            .unwrap();
+        let out = run(
+            &Cmd::new("/usr/bin/env", Env::Exact(env.clone())),
+            true,
+            &Log::new(dir.path().join("l"), false),
+        )
+        .unwrap();
         let seen: BTreeMap<String, String> = out
             .stdout_str()
             .lines()
-            .filter_map(|l| l.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())))
+            .filter_map(|l| {
+                l.split_once('=')
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+            })
             .collect();
         assert_eq!(seen, env);
         let mut keys: Vec<&str> = seen.keys().map(|s| s.as_str()).collect();
@@ -324,9 +360,18 @@ mod tests {
                 "USER",
             ]
         );
-        assert_eq!(seen["PATH"], "/usr/bin:/bin:/usr/sbin:/sbin:/nix/store/rust/bin:/nix/store/xcodegen/bin");
-        assert_eq!(seen["DEVELOPER_DIR"], "/Applications/Xcode.app/Contents/Developer");
-        assert!(!seen.contains_key("GGMLX"), "the GGML_* pattern needs the underscore");
+        assert_eq!(
+            seen["PATH"],
+            "/usr/bin:/bin:/usr/sbin:/sbin:/nix/store/rust/bin:/nix/store/xcodegen/bin"
+        );
+        assert_eq!(
+            seen["DEVELOPER_DIR"],
+            "/Applications/Xcode.app/Contents/Developer"
+        );
+        assert!(
+            !seen.contains_key("GGMLX"),
+            "the GGML_* pattern needs the underscore"
+        );
     }
 
     #[test]
@@ -334,29 +379,64 @@ mod tests {
         let t = tools();
         let pass: Vec<String> = vec![];
         let dd = Path::new("/Applications/Xcode.app/Contents/Developer");
-        let a = base(&EnvInputs { parent: &poisoned(), tools: &t, pass: &pass, developer_dir: Some(dd), macos: true });
-        let b = base(&EnvInputs { parent: &clean_parent(), tools: &t, pass: &pass, developer_dir: Some(dd), macos: true });
+        let a = base(&EnvInputs {
+            parent: &poisoned(),
+            tools: &t,
+            pass: &pass,
+            developer_dir: Some(dd),
+            macos: true,
+        });
+        let b = base(&EnvInputs {
+            parent: &clean_parent(),
+            tools: &t,
+            pass: &pass,
+            developer_dir: Some(dd),
+            macos: true,
+        });
         assert_eq!(a, b, "poison leaked into the child environment");
         let mut ta = a.clone();
-        ta.extend(target_vars("aarch64-apple-ios-sim", ("IPHONEOS_DEPLOYMENT_TARGET", "17.0"), Path::new("/sdk")));
+        ta.extend(target_vars(
+            "aarch64-apple-ios-sim",
+            ("IPHONEOS_DEPLOYMENT_TARGET", "17.0"),
+            Path::new("/sdk"),
+        ));
         assert!(!ta.contains_key("SDKROOT"));
         assert_eq!(ta["CC_aarch64_apple_ios_sim"], "/usr/bin/clang");
-        assert_eq!(ta["CARGO_TARGET_AARCH64_APPLE_IOS_SIM_LINKER"], "/usr/bin/clang");
-        assert_eq!(ta["BINDGEN_EXTRA_CLANG_ARGS_aarch64_apple_ios_sim"], "-isysroot /sdk");
+        assert_eq!(
+            ta["CARGO_TARGET_AARCH64_APPLE_IOS_SIM_LINKER"],
+            "/usr/bin/clang"
+        );
+        assert_eq!(
+            ta["BINDGEN_EXTRA_CLANG_ARGS_aarch64_apple_ios_sim"],
+            "-isysroot /sdk"
+        );
     }
 
     #[test]
     fn nix_children_get_the_inherited_environment() {
         // `nix` is spawned with Env::Inherit: the runner must not clear anything.
         let dir = tempfile::tempdir().unwrap();
-        let out = run(&Cmd::new("/usr/bin/env", Env::Inherit).arg("-0"), true, &Log::new(dir.path().join("l"), false)).unwrap();
+        let out = run(
+            &Cmd::new("/usr/bin/env", Env::Inherit).arg("-0"),
+            true,
+            &Log::new(dir.path().join("l"), false),
+        )
+        .unwrap();
         let mut seen: Vec<String> = out
             .stdout
             .split(|b| *b == 0)
             .filter(|kv| !kv.is_empty())
-            .map(|kv| String::from_utf8_lossy(kv).split('=').next().unwrap_or("").to_owned())
+            .map(|kv| {
+                String::from_utf8_lossy(kv)
+                    .split('=')
+                    .next()
+                    .unwrap_or("")
+                    .to_owned()
+            })
             .collect();
-        let mut want: Vec<String> = std::env::vars_os().map(|(k, _)| k.to_string_lossy().into_owned()).collect();
+        let mut want: Vec<String> = std::env::vars_os()
+            .map(|(k, _)| k.to_string_lossy().into_owned())
+            .collect();
         // SIP strips DYLD_* when exec'ing a system binary such as /usr/bin/env.
         seen.retain(|k| !k.starts_with("DYLD_"));
         want.retain(|k| !k.starts_with("DYLD_"));
@@ -368,10 +448,22 @@ mod tests {
     #[test]
     fn scrubbed_lists_known_poison_only() {
         let s = scrubbed(&poisoned(), &[]);
-        for k in ["CC", "DEVELOPER_DIR", "LD", "NIX_CFLAGS_COMPILE", "NIX_LDFLAGS", "SDKROOT", "RUSTFLAGS"] {
+        for k in [
+            "CC",
+            "DEVELOPER_DIR",
+            "LD",
+            "NIX_CFLAGS_COMPILE",
+            "NIX_LDFLAGS",
+            "SDKROOT",
+            "RUSTFLAGS",
+        ] {
             assert!(s.contains(&k.to_string()), "{k}");
         }
         assert!(!s.contains(&"HOME".to_string()));
-        assert!(scrubbed(&poisoned(), &["RUSTC_WRAPPER".into()]).iter().all(|k| k != "RUSTC_WRAPPER"));
+        assert!(
+            scrubbed(&poisoned(), &["RUSTC_WRAPPER".into()])
+                .iter()
+                .all(|k| k != "RUSTC_WRAPPER")
+        );
     }
 }

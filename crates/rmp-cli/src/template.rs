@@ -56,7 +56,10 @@ impl Source {
         match self {
             Source::Tag(t) => format!("{{ git = {}, tag = {} }}", q(REPO), q(t)),
             Source::Rev(r) => format!("{{ git = {}, rev = {} }}", q(REPO), q(r)),
-            Source::Checkout(p) => format!("{{ path = {} }}", q(&p.join("crates/rmp-runtime").display().to_string())),
+            Source::Checkout(p) => format!(
+                "{{ path = {} }}",
+                q(&p.join("crates/rmp-runtime").display().to_string())
+            ),
         }
     }
 
@@ -92,7 +95,9 @@ pub struct RmpLock {
 
 impl RmpLock {
     pub fn load(root: &std::path::Path) -> Option<RmpLock> {
-        std::fs::read(root.join("rmp.lock")).ok().and_then(|b| serde_json::from_slice(&b).ok())
+        std::fs::read(root.join("rmp.lock"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
     }
     pub fn bytes(&self) -> Vec<u8> {
         let mut b = serde_json::to_vec_pretty(self).expect("lock json");
@@ -107,13 +112,21 @@ pub fn raw(src: &str) -> Option<&'static str> {
 }
 
 fn manifest() -> Manifest {
-    let text = APP.get_file("template.toml").and_then(|f| f.contents_utf8()).expect("template.toml embedded");
+    let text = APP
+        .get_file("template.toml")
+        .and_then(|f| f.contents_utf8())
+        .expect("template.toml embedded");
     toml::from_str(text).expect("template.toml parses")
 }
 
 pub fn env() -> minijinja::Environment<'static> {
     let mut e = minijinja::Environment::new();
-    e.set_syntax(minijinja::syntax::SyntaxConfig::builder().keep_trailing_newline(true).build().expect("syntax"));
+    e.set_syntax(
+        minijinja::syntax::SyntaxConfig::builder()
+            .keep_trailing_newline(true)
+            .build()
+            .expect("syntax"),
+    );
     e.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
     e.set_auto_escape_callback(|_| minijinja::AutoEscape::None);
     e
@@ -128,12 +141,23 @@ fn table_json(t: &toml::Table) -> Value {
 }
 
 /// Variables for every file. `source` matters only for scaffold files (Cargo.toml, flake.nix).
-pub fn context(cfg: &RmpToml, names: &Names, fields: &[Field], link: &Link, source: Option<&Source>) -> Value {
+pub fn context(
+    cfg: &RmpToml,
+    names: &Names,
+    fields: &[Field],
+    link: &Link,
+    source: Option<&Source>,
+) -> Value {
     let a = &cfg.apple;
     let ios = cfg.has_platform("ios");
     let macos = cfg.has_platform("macos");
     let display = cfg.display_name();
-    let bundle_prefix = cfg.app.bundle_id.rsplit_once('.').map(|(p, _)| p.to_owned()).unwrap_or_default();
+    let bundle_prefix = cfg
+        .app
+        .bundle_id
+        .rsplit_once('.')
+        .map(|(p, _)| p.to_owned())
+        .unwrap_or_default();
 
     let mut info = json!({
         "CFBundleDisplayName": display,
@@ -160,10 +184,16 @@ pub fn context(cfg: &RmpToml, names: &Names, fields: &[Field], link: &Link, sour
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
     });
-    if let (Some(m), Value::Object(user)) = (settings.as_object_mut(), table_json(&a.build_settings)) {
+    if let (Some(m), Value::Object(user)) =
+        (settings.as_object_mut(), table_json(&a.build_settings))
+    {
         m.extend(user);
     }
-    let entitlements = if a.entitlements.is_empty() { String::new() } else { json_inline(&table_json(&a.entitlements)) };
+    let entitlements = if a.entitlements.is_empty() {
+        String::new()
+    } else {
+        json_inline(&table_json(&a.entitlements))
+    };
 
     let mut frameworks: BTreeSet<String> = link.frameworks.iter().cloned().collect();
     frameworks.extend(a.frameworks.iter().cloned());
@@ -217,16 +247,23 @@ pub fn render(classes: &[Class], ctx: &Value) -> Result<Vec<Rendered>> {
         let src = APP
             .get_file(&e.src)
             .and_then(|f| f.contents_utf8())
-            .ok_or_else(|| CliError::new("E_INTERNAL", format!("template file {} missing", e.src)))?;
+            .ok_or_else(|| {
+                CliError::new("E_INTERNAL", format!("template file {} missing", e.src))
+            })?;
         let r = |name: &str, text: &str| {
-            env.render_str(text, minijinja::value::Serde(ctx)).map_err(|err| CliError::new("E_INTERNAL", format!("template {name}: {err:#}")))
+            env.render_str(text, minijinja::value::Serde(ctx))
+                .map_err(|err| CliError::new("E_INTERNAL", format!("template {name}: {err:#}")))
         };
         let path = r(&e.out, &e.out)?;
         let mut text = r(&e.src, src)?;
         if !text.ends_with('\n') {
             text.push('\n');
         }
-        out.push(Rendered { path, class: e.class, bytes: text.into_bytes() });
+        out.push(Rendered {
+            path,
+            class: e.class,
+            bytes: text.into_bytes(),
+        });
     }
     Ok(out)
 }
@@ -234,7 +271,9 @@ pub fn render(classes: &[Class], ctx: &Value) -> Result<Vec<Rendered>> {
 /// Advice for drift in a generated file (M1-SPEC 8.5).
 pub fn drift_advice(path: &str, class: Class) -> Option<&'static str> {
     if path.ends_with("project.yml") || path.ends_with("Package.swift") {
-        Some("put Info.plist keys, entitlements, frameworks and build settings in rmp.toml [apple.*], then run rmp gen")
+        Some(
+            "put Info.plist keys, entitlements, frameworks and build settings in rmp.toml [apple.*], then run rmp gen",
+        )
     } else if class == Class::D {
         Some("AppState changed; run rmp gen")
     } else {
@@ -250,10 +289,24 @@ mod tests {
     fn sample() -> (RmpToml, Names, Vec<Field>) {
         let names = Names::new("my-app");
         let ctx = json!({"name": "my-app", "display_name": "My App", "bundle_id": "dev.rmptest.myapp", "platforms": ["ios", "macos"], "rmp_flake_url": "path:/x", "rmp_runtime_dep": "{ path = \"/x\" }", "uniffi_version": UNIFFI_VERSION});
-        let rendered = env().render_str(APP.get_file("rmp.toml.j2").unwrap().contents_utf8().unwrap(), minijinja::value::Serde(&ctx)).unwrap();
+        let rendered = env()
+            .render_str(
+                APP.get_file("rmp.toml.j2")
+                    .unwrap()
+                    .contents_utf8()
+                    .unwrap(),
+                minijinja::value::Serde(&ctx),
+            )
+            .unwrap();
         let cfg = RmpToml::parse(&rendered, std::path::Path::new("rmp.toml")).unwrap();
         let state = env()
-            .render_str(APP.get_file("crates/core/src/state.rs.j2").unwrap().contents_utf8().unwrap(), minijinja::value::Serde(&ctx))
+            .render_str(
+                APP.get_file("crates/core/src/state.rs.j2")
+                    .unwrap()
+                    .contents_utf8()
+                    .unwrap(),
+                minijinja::value::Serde(&ctx),
+            )
             .unwrap();
         let fields = statefields::parse(&state, "state.rs").unwrap();
         (cfg, names, fields)
@@ -268,10 +321,18 @@ mod tests {
         assert!(files.len() >= 25);
         for f in &files {
             let text = String::from_utf8_lossy(&f.bytes);
-            assert!(!text.contains("{{") && !text.contains("{%"), "{} has template syntax left", f.path);
+            assert!(
+                !text.contains("{{") && !text.contains("{%"),
+                "{} has template syntax left",
+                f.path
+            );
             assert!(!text.contains("demo"), "{} mentions demo", f.path);
             if f.class != Class::S {
-                assert!(text.contains("@generated by rmp"), "{} lacks the @generated marker", f.path);
+                assert!(
+                    text.contains("@generated by rmp"),
+                    "{} lacks the @generated marker",
+                    f.path
+                );
             }
         }
         let paths: Vec<_> = files.iter().map(|f| f.path.as_str()).collect();
@@ -286,25 +347,57 @@ mod tests {
     #[test]
     fn deterministic() {
         let (cfg, names, fields) = sample();
-        let ctx = context(&cfg, &names, &fields, &Link::default(), Some(&Source::Tag("v0.1.0".into())));
+        let ctx = context(
+            &cfg,
+            &names,
+            &fields,
+            &Link::default(),
+            Some(&Source::Tag("v0.1.0".into())),
+        );
         let a = render(&[Class::S, Class::G, Class::D], &ctx).unwrap();
         let b = render(&[Class::S, Class::G, Class::D], &ctx).unwrap();
-        assert_eq!(a.iter().map(|f| &f.bytes).collect::<Vec<_>>(), b.iter().map(|f| &f.bytes).collect::<Vec<_>>());
+        assert_eq!(
+            a.iter().map(|f| &f.bytes).collect::<Vec<_>>(),
+            b.iter().map(|f| &f.bytes).collect::<Vec<_>>()
+        );
     }
 
     #[test]
     fn config_flows_into_project_yml() {
         let (mut cfg, names, fields) = sample();
-        cfg.apple.info_plist.insert("NSMicrophoneUsageDescription".into(), toml::Value::String("x".into()));
+        cfg.apple.info_plist.insert(
+            "NSMicrophoneUsageDescription".into(),
+            toml::Value::String("x".into()),
+        );
         cfg.apple.frameworks.push("AVFoundation".into());
-        let link = Link { frameworks: vec!["Security".into()], libraries: vec!["c++".into()] };
+        let link = Link {
+            frameworks: vec!["Security".into()],
+            libraries: vec!["c++".into()],
+        };
         let ctx = context(&cfg, &names, &fields, &link, None);
         let files = render(&[Class::G], &ctx).unwrap();
-        let yml = String::from_utf8_lossy(&files.iter().find(|f| f.path == "apple/project.yml").unwrap().bytes).into_owned();
+        let yml = String::from_utf8_lossy(
+            &files
+                .iter()
+                .find(|f| f.path == "apple/project.yml")
+                .unwrap()
+                .bytes,
+        )
+        .into_owned();
         assert!(yml.contains("\"NSMicrophoneUsageDescription\":\"x\""));
         assert!(!yml.contains("entitlements:"));
-        let pkg = String::from_utf8_lossy(&files.iter().find(|f| f.path.ends_with("Package.swift")).unwrap().bytes).into_owned();
-        assert!(pkg.contains(".linkedFramework(\"AVFoundation\")") && pkg.contains(".linkedFramework(\"Security\")"));
+        let pkg = String::from_utf8_lossy(
+            &files
+                .iter()
+                .find(|f| f.path.ends_with("Package.swift"))
+                .unwrap()
+                .bytes,
+        )
+        .into_owned();
+        assert!(
+            pkg.contains(".linkedFramework(\"AVFoundation\")")
+                && pkg.contains(".linkedFramework(\"Security\")")
+        );
         assert!(pkg.contains(".linkedLibrary(\"c++\")"));
     }
 }

@@ -41,26 +41,46 @@ impl Ctx {
             Some(r) => r.join(".rmp/logs"),
             None => std::env::temp_dir().join("rmp-logs"),
         };
-        Log::new(dir.join(format!("{}-{}.log", self.command.replace(' ', "-"), utc_stamp())), self.verbose)
+        Log::new(
+            dir.join(format!(
+                "{}-{}.log",
+                self.command.replace(' ', "-"),
+                utc_stamp()
+            )),
+            self.verbose,
+        )
     }
 
     pub fn project(&self) -> Result<Project> {
         let start = self.start_dir();
         let root = find_root(&start).ok_or_else(|| {
-            CliError::new("E_NOT_A_PROJECT", format!("no rmp.toml in {} or any parent directory", start.display()))
-                .hint("rmp new <name>   # or pass --cwd <project dir>")
+            CliError::new(
+                "E_NOT_A_PROJECT",
+                format!("no rmp.toml in {} or any parent directory", start.display()),
+            )
+            .hint("rmp new <name>   # or pass --cwd <project dir>")
         })?;
         let root = std::fs::canonicalize(&root).unwrap_or(root);
         let cfg = RmpToml::load(&root)?;
         let org = org::load()?;
         let log = self.log_for(Some(&root));
-        Ok(Project { names: cfg.names(), root, cfg, org, log, dev: None, xcode: None })
+        Ok(Project {
+            names: cfg.names(),
+            root,
+            cfg,
+            org,
+            log,
+            dev: None,
+            xcode: None,
+        })
     }
 }
 
 impl Project {
     pub fn rel(&self, p: &Path) -> String {
-        p.strip_prefix(&self.root).map(|r| r.display().to_string()).unwrap_or_else(|_| p.display().to_string())
+        p.strip_prefix(&self.root)
+            .map(|r| r.display().to_string())
+            .unwrap_or_else(|_| p.display().to_string())
     }
 
     pub fn log_shown(&self) -> String {
@@ -70,7 +90,12 @@ impl Project {
     /// Load the devshell (8.1) and maybe re-exec the devshell's rmp.
     pub fn load_dev(&mut self) -> Result<&DevEnv> {
         if self.dev.is_none() {
-            let d = devenv::load(&self.root, &self.cfg.env.pass, &self.cfg.env.path_tools, &self.log)?;
+            let d = devenv::load(
+                &self.root,
+                &self.cfg.env.pass,
+                &self.cfg.env.path_tools,
+                &self.log,
+            )?;
             devenv::maybe_reexec(&d)?;
             self.dev = Some(d);
         }
@@ -79,10 +104,18 @@ impl Project {
 
     pub fn load_xcode(&mut self, flag: Option<&Path>) -> Result<&Xcode> {
         if !cfg!(target_os = "macos") {
-            return Err(CliError::new("E_NOT_MACOS", "this command needs macOS with Xcode"));
+            return Err(CliError::new(
+                "E_NOT_MACOS",
+                "this command needs macOS with Xcode",
+            ));
         }
         if self.xcode.is_none() {
-            let x = xcode::resolve(flag, self.cfg.apple.xcode.as_deref(), self.org.xcode.as_deref(), &self.log)?;
+            let x = xcode::resolve(
+                flag,
+                self.cfg.apple.xcode.as_deref(),
+                self.org.xcode.as_deref(),
+                &self.log,
+            )?;
             self.xcode = Some(x);
         }
         Ok(self.xcode.as_ref().unwrap())
@@ -91,7 +124,11 @@ impl Project {
     /// The base child environment (10.1). Requires `load_dev` (and on macOS `load_xcode`) first.
     pub fn base_env(&self) -> EnvMap {
         let parent = env::parent_env();
-        let tools = self.dev.as_ref().map(|d| d.tools.clone()).unwrap_or_default();
+        let tools = self
+            .dev
+            .as_ref()
+            .map(|d| d.tools.clone())
+            .unwrap_or_default();
         let dd = self.xcode.as_ref().map(|x| x.developer_dir.clone());
         let e = env::base(&EnvInputs {
             parent: &parent,
@@ -102,7 +139,10 @@ impl Project {
         });
         let scrubbed = env::scrubbed(&parent, &self.cfg.env.pass);
         if cfg!(target_os = "macos") && !scrubbed.is_empty() {
-            crate::output::warn("W_ENV_SCRUBBED", format!("removed from child environments: {}", scrubbed.join(" ")));
+            crate::output::warn(
+                "W_ENV_SCRUBBED",
+                format!("removed from child environments: {}", scrubbed.join(" ")),
+            );
         }
         e
     }

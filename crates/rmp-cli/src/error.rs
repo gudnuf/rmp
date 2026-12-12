@@ -80,24 +80,123 @@ impl CliError {
 
 pub fn exit_code(code: &str) -> u8 {
     match code {
-        "E_USAGE" | "E_NOT_A_PROJECT" | "E_CONFIG_INVALID" | "E_NAME_INVALID" | "E_DIR_EXISTS"
-        | "E_PLATFORM_UNSUPPORTED" | "E_DEVICE_AMBIGUOUS" | "E_DEVICE_NOT_FOUND" | "E_VERSION_MISMATCH"
-        | "E_NOT_IMPLEMENTED" | "E_DRIVE_BAD_INPUT" => 2,
-        "E_NOT_MACOS" | "E_NIX_MISSING" | "E_DEVENV_FAILED" | "E_XCODE_NOT_FOUND" | "E_XCODE_SDK_MISSING"
-        | "E_TOOL_MISSING" | "E_RUST_TARGET_MISSING" | "E_SIM_RUNTIME_MISSING" | "E_DOCTOR_FAILED" => 4,
+        "E_USAGE"
+        | "E_NOT_A_PROJECT"
+        | "E_CONFIG_INVALID"
+        | "E_NAME_INVALID"
+        | "E_DIR_EXISTS"
+        | "E_PLATFORM_UNSUPPORTED"
+        | "E_DEVICE_AMBIGUOUS"
+        | "E_DEVICE_NOT_FOUND"
+        | "E_VERSION_MISMATCH"
+        | "E_NOT_IMPLEMENTED"
+        | "E_DRIVE_BAD_INPUT" => 2,
+        "E_NOT_MACOS"
+        | "E_NIX_MISSING"
+        | "E_DEVENV_FAILED"
+        | "E_XCODE_NOT_FOUND"
+        | "E_XCODE_SDK_MISSING"
+        | "E_TOOL_MISSING"
+        | "E_RUST_TARGET_MISSING"
+        | "E_SIM_RUNTIME_MISSING"
+        | "E_DOCTOR_FAILED" => 4,
         "E_GEN_DRIFT" | "E_BINDINGS_DRIFT" | "E_CHECK_FAILED" => 3,
         _ => 1,
     }
 }
 
 /// Every code the CLI can return (kept in one place so docs and schemas can list them).
+#[cfg(test)]
 pub const ALL_CODES: &[&str] = &[
-    "E_USAGE", "E_NOT_A_PROJECT", "E_CONFIG_INVALID", "E_NAME_INVALID", "E_DIR_EXISTS", "E_PLATFORM_UNSUPPORTED",
-    "E_DEVICE_AMBIGUOUS", "E_DEVICE_NOT_FOUND", "E_VERSION_MISMATCH", "E_NOT_IMPLEMENTED", "E_DRIVE_BAD_INPUT",
-    "E_NOT_MACOS", "E_NIX_MISSING", "E_DEVENV_FAILED", "E_XCODE_NOT_FOUND", "E_XCODE_SDK_MISSING", "E_TOOL_MISSING",
-    "E_RUST_TARGET_MISSING", "E_SIM_RUNTIME_MISSING", "E_DOCTOR_FAILED", "E_CARGO_FAILED", "E_BINDGEN_FAILED",
-    "E_XCFRAMEWORK_FAILED", "E_XCODEGEN_FAILED", "E_XCODEBUILD_FAILED", "E_SWIFT_TEST_FAILED", "E_SIM_CREATE_FAILED",
-    "E_SIM_BOOT_FAILED", "E_INSTALL_FAILED", "E_LAUNCH_FAILED", "E_APP_NOT_READY", "E_APP_FAULTED", "E_STALE_CORE",
-    "E_NO_APP_DATA", "E_SHOT_FAILED", "E_BOOTSTRAP_FAILED", "E_LOCKED", "E_TIMEOUT", "E_IO", "E_INTERNAL",
-    "E_GEN_DRIFT", "E_BINDINGS_DRIFT", "E_CHECK_FAILED",
+    "E_USAGE",
+    "E_NOT_A_PROJECT",
+    "E_CONFIG_INVALID",
+    "E_NAME_INVALID",
+    "E_DIR_EXISTS",
+    "E_PLATFORM_UNSUPPORTED",
+    "E_DEVICE_AMBIGUOUS",
+    "E_DEVICE_NOT_FOUND",
+    "E_VERSION_MISMATCH",
+    "E_NOT_IMPLEMENTED",
+    "E_DRIVE_BAD_INPUT",
+    "E_NOT_MACOS",
+    "E_NIX_MISSING",
+    "E_DEVENV_FAILED",
+    "E_XCODE_NOT_FOUND",
+    "E_XCODE_SDK_MISSING",
+    "E_TOOL_MISSING",
+    "E_RUST_TARGET_MISSING",
+    "E_SIM_RUNTIME_MISSING",
+    "E_DOCTOR_FAILED",
+    "E_CARGO_FAILED",
+    "E_BINDGEN_FAILED",
+    "E_XCFRAMEWORK_FAILED",
+    "E_XCODEGEN_FAILED",
+    "E_XCODEBUILD_FAILED",
+    "E_SWIFT_TEST_FAILED",
+    "E_SIM_CREATE_FAILED",
+    "E_SIM_BOOT_FAILED",
+    "E_INSTALL_FAILED",
+    "E_LAUNCH_FAILED",
+    "E_APP_NOT_READY",
+    "E_APP_FAULTED",
+    "E_STALE_CORE",
+    "E_NO_APP_DATA",
+    "E_SHOT_FAILED",
+    "E_BOOTSTRAP_FAILED",
+    "E_LOCKED",
+    "E_TIMEOUT",
+    "E_IO",
+    "E_INTERNAL",
+    "E_GEN_DRIFT",
+    "E_BINDINGS_DRIFT",
+    "E_CHECK_FAILED",
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                out.push(p);
+            }
+        }
+    }
+
+    /// Every `"E_…"` literal in the CLI is a listed, stable code (M1-SPEC 8.2: add, never rename).
+    #[test]
+    fn every_code_used_is_listed() {
+        let mut files = Vec::new();
+        walk(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut files,
+        );
+        let mut unknown = Vec::new();
+        for f in files {
+            let text = std::fs::read_to_string(&f).unwrap();
+            for part in text.split('"').skip(1).step_by(2) {
+                let is_code = part.len() > 2
+                    && part.starts_with("E_")
+                    && part.chars().all(|c| c.is_ascii_uppercase() || c == '_');
+                if is_code && !ALL_CODES.contains(&part) {
+                    unknown.push(format!("{}: {part}", f.display()));
+                }
+            }
+        }
+        assert!(unknown.is_empty(), "codes not in ALL_CODES: {unknown:?}");
+    }
+
+    #[test]
+    fn exit_codes_follow_the_table() {
+        assert_eq!(exit_code("E_USAGE"), 2);
+        assert_eq!(exit_code("E_NIX_MISSING"), 4);
+        assert_eq!(exit_code("E_GEN_DRIFT"), 3);
+        assert_eq!(exit_code("E_CARGO_FAILED"), 1);
+        assert!(ALL_CODES.iter().all(|c| exit_code(c) != 0));
+    }
+}

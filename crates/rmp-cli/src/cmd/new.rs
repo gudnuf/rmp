@@ -31,7 +31,16 @@ fn git_env() -> (PathBuf, EnvMap) {
         path = format!("{}:{path}", d.display());
     }
     env.insert("PATH".into(), path);
-    for k in ["HOME", "USER", "LOGNAME", "LANG", "TMPDIR", "SSH_AUTH_SOCK", "GIT_CONFIG_GLOBAL", "XDG_CONFIG_HOME"] {
+    for k in [
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "LANG",
+        "TMPDIR",
+        "SSH_AUTH_SOCK",
+        "GIT_CONFIG_GLOBAL",
+        "XDG_CONFIG_HOME",
+    ] {
         if let Ok(v) = std::env::var(k) {
             env.insert(k.into(), v);
         }
@@ -41,12 +50,19 @@ fn git_env() -> (PathBuf, EnvMap) {
 
 fn git(dir: &Path, args: &[&str], log: &Log) -> Result<String> {
     let (bin, env) = git_env();
-    let out = run(&Cmd::new(bin, Env::Exact(env)).args(args).cwd(dir), true, log)?;
+    let out = run(
+        &Cmd::new(bin, Env::Exact(env)).args(args).cwd(dir),
+        true,
+        log,
+    )?;
     if !out.ok() {
-        return Err(CliError::new("E_BOOTSTRAP_FAILED", format!("git {} failed", args.join(" ")))
-            .excerpt(out.stderr_tail)
-            .log(log.path.display().to_string())
-            .detail("step", "git"));
+        return Err(CliError::new(
+            "E_BOOTSTRAP_FAILED",
+            format!("git {} failed", args.join(" ")),
+        )
+        .excerpt(out.stderr_tail)
+        .log(log.path.display().to_string())
+        .detail("step", "git"));
     }
     Ok(out.stdout_str())
 }
@@ -60,9 +76,18 @@ pub fn command(ctx: &Ctx, a: NewArgs) -> Result<Value> {
         .hint("rmp new my-app --bundle-id com.example.myapp"));
     }
     let mut platforms = Vec::new();
-    for p in a.platforms.iter().flat_map(|p| p.split(',')).map(str::trim).filter(|p| !p.is_empty()) {
+    for p in a
+        .platforms
+        .iter()
+        .flat_map(|p| p.split(','))
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+    {
         if p != "ios" && p != "macos" {
-            return Err(CliError::new("E_PLATFORM_UNSUPPORTED", format!("platform {p:?} is not supported (M1: ios, macos)")));
+            return Err(CliError::new(
+                "E_PLATFORM_UNSUPPORTED",
+                format!("platform {p:?} is not supported (M1: ios, macos)"),
+            ));
         }
         if !platforms.iter().any(|x| x == p) {
             platforms.push(p.to_owned());
@@ -76,21 +101,39 @@ pub fn command(ctx: &Ctx, a: NewArgs) -> Result<Value> {
         (Some(b), _) => b.clone(),
         (None, Some(prefix)) => format!("{prefix}.{}", a.name.replace('-', "")),
         (None, None) => {
-            return Err(CliError::new("E_USAGE", "--bundle-id is required (no org.bundle_id_prefix in the org profile)")
-                .hint(format!("rmp new {} --bundle-id com.example.{}", a.name, a.name.replace('-', ""))));
+            return Err(CliError::new(
+                "E_USAGE",
+                "--bundle-id is required (no org.bundle_id_prefix in the org profile)",
+            )
+            .hint(format!(
+                "rmp new {} --bundle-id com.example.{}",
+                a.name,
+                a.name.replace('-', "")
+            )));
         }
     };
     if !valid_bundle_id(&bundle_id) {
-        return Err(CliError::new("E_USAGE", format!("{bundle_id:?} is not a reverse-DNS bundle id")));
+        return Err(CliError::new(
+            "E_USAGE",
+            format!("{bundle_id:?} is not a reverse-DNS bundle id"),
+        ));
     }
     if a.rmp_source.is_some() && a.rmp_rev.is_some() {
-        return Err(CliError::new("E_USAGE", "--rmp-source and --rmp-rev are mutually exclusive"));
+        return Err(CliError::new(
+            "E_USAGE",
+            "--rmp-source and --rmp-rev are mutually exclusive",
+        ));
     }
     let source = match (&a.rmp_source, &a.rmp_rev) {
         (Some(p), _) => {
-            let abs = std::fs::canonicalize(p).map_err(|e| CliError::new("E_USAGE", format!("--rmp-source {}: {e}", p.display())))?;
+            let abs = std::fs::canonicalize(p).map_err(|e| {
+                CliError::new("E_USAGE", format!("--rmp-source {}: {e}", p.display()))
+            })?;
             if !abs.join("crates/rmp-runtime/Cargo.toml").is_file() {
-                return Err(CliError::new("E_USAGE", format!("--rmp-source {} is not an rmp checkout", abs.display())));
+                return Err(CliError::new(
+                    "E_USAGE",
+                    format!("--rmp-source {} is not an rmp checkout", abs.display()),
+                ));
             }
             Source::Checkout(abs)
         }
@@ -105,9 +148,11 @@ pub fn command(ctx: &Ctx, a: NewArgs) -> Result<Value> {
         None => base.join(&a.name),
     };
     if dir.exists() {
-        return Err(CliError::new("E_DIR_EXISTS", format!("{} already exists", dir.display()))
-            .hint(format!("rmp new {} --dir <another directory>", a.name))
-            .detail("path", dir.display().to_string()));
+        return Err(
+            CliError::new("E_DIR_EXISTS", format!("{} already exists", dir.display()))
+                .hint(format!("rmp new {} --dir <another directory>", a.name))
+                .detail("path", dir.display().to_string()),
+        );
     }
     std::fs::create_dir_all(&dir).map_err(|e| CliError::io(dir.display(), e))?;
     let dir = std::fs::canonicalize(&dir).unwrap_or(dir);
@@ -115,7 +160,10 @@ pub fn command(ctx: &Ctx, a: NewArgs) -> Result<Value> {
 
     // rmp.toml first: everything else renders from the parsed config.
     let names = Names::new(&a.name);
-    let display = a.display_name.clone().unwrap_or_else(|| crate::config::title_case(&a.name));
+    let display = a
+        .display_name
+        .clone()
+        .unwrap_or_else(|| crate::config::title_case(&a.name));
     let seed = json!({"name": a.name, "display_name": display, "bundle_id": bundle_id, "platforms": platforms});
     let toml_text = minijinja_one("rmp.toml.j2", &seed)?;
     let cfg = RmpToml::parse(&toml_text, &dir.join(CONFIG_FILE))?;
@@ -129,7 +177,8 @@ pub fn command(ctx: &Ctx, a: NewArgs) -> Result<Value> {
         write_if_changed(&dir.join(&f.path), &f.bytes)?;
         written += 1;
     }
-    std::os::unix::fs::symlink("AGENTS.md", dir.join("CLAUDE.md")).map_err(|e| CliError::io("CLAUDE.md", e))?;
+    std::os::unix::fs::symlink("AGENTS.md", dir.join("CLAUDE.md"))
+        .map_err(|e| CliError::io("CLAUDE.md", e))?;
     written += 1;
     let g = super::generate::run(&dir, &cfg, &names, false, false)?;
     written += g.written.len();
@@ -140,9 +189,20 @@ pub fn command(ctx: &Ctx, a: NewArgs) -> Result<Value> {
     let mut bootstrap = json!({"devenv": "skipped", "flake_lock": "skipped", "cargo_lock": "skipped", "bindings": "skipped"});
     let mut failure = None;
     if a.no_bootstrap {
-        warn("W_BOOTSTRAP_SKIPPED", "Cargo.lock, flake.lock and the bindings were not created; run `rmp bindings` in the project");
+        warn(
+            "W_BOOTSTRAP_SKIPPED",
+            "Cargo.lock, flake.lock and the bindings were not created; run `rmp bindings` in the project",
+        );
     } else {
-        let mut p = Project { root: dir.clone(), cfg, names, org, log, dev: None, xcode: None };
+        let mut p = Project {
+            root: dir.clone(),
+            cfg,
+            names,
+            org,
+            log,
+            dev: None,
+            xcode: None,
+        };
         if let Err(e) = run_bootstrap(&mut p, ctx, &mut bootstrap) {
             failure = Some(e);
         }
@@ -163,13 +223,23 @@ pub fn command(ctx: &Ctx, a: NewArgs) -> Result<Value> {
         "next": [format!("rmp doctor --cwd {rel}"), format!("rmp run macos --cwd {rel}")],
     });
     if let Some(e) = failure {
-        let step = bootstrap.as_object().and_then(|m| m.iter().find(|(_, v)| *v == "failed").map(|(k, _)| k.clone())).unwrap_or_default();
-        let mut out = CliError::new("E_BOOTSTRAP_FAILED", format!("bootstrap failed at {step}: {}", e.message))
-            .hint(format!("rmp bindings --cwd {rel}"))
-            .excerpt(e.excerpt)
-            .detail("step", step)
-            .detail("cause", e.code)
-            .result(result);
+        let step = bootstrap
+            .as_object()
+            .and_then(|m| {
+                m.iter()
+                    .find(|(_, v)| *v == "failed")
+                    .map(|(k, _)| k.clone())
+            })
+            .unwrap_or_default();
+        let mut out = CliError::new(
+            "E_BOOTSTRAP_FAILED",
+            format!("bootstrap failed at {step}: {}", e.message),
+        )
+        .hint(format!("rmp bindings --cwd {rel}"))
+        .excerpt(e.excerpt)
+        .detail("step", step)
+        .detail("cause", e.code)
+        .result(result);
         if let Some(l) = e.log {
             out = out.log(l);
         }
@@ -180,8 +250,10 @@ pub fn command(ctx: &Ctx, a: NewArgs) -> Result<Value> {
 
 fn minijinja_one(src: &str, ctx: &Value) -> Result<String> {
     let env = template::env();
-    let text = template::raw(src).ok_or_else(|| CliError::new("E_INTERNAL", format!("template {src} missing")))?;
-    env.render_str(text, minijinja::value::Serde(ctx)).map_err(|e| CliError::new("E_INTERNAL", format!("template {src}: {e:#}")))
+    let text = template::raw(src)
+        .ok_or_else(|| CliError::new("E_INTERNAL", format!("template {src} missing")))?;
+    env.render_str(text, minijinja::value::Serde(ctx))
+        .map_err(|e| CliError::new("E_INTERNAL", format!("template {src}: {e:#}")))
 }
 
 fn run_bootstrap(p: &mut Project, ctx: &Ctx, status: &mut Value) -> Result<()> {
@@ -190,7 +262,12 @@ fn run_bootstrap(p: &mut Project, ctx: &Ctx, status: &mut Value) -> Result<()> {
     let dev = crate::devenv::load(&p.root, &p.cfg.env.pass, &p.cfg.env.path_tools, &p.log)?;
     p.dev = Some(dev);
     status["devenv"] = "ok".into();
-    status["flake_lock"] = if p.root.join("flake.lock").is_file() { "ok" } else { "failed" }.into();
+    status["flake_lock"] = if p.root.join("flake.lock").is_file() {
+        "ok"
+    } else {
+        "failed"
+    }
+    .into();
     step("new", "devshell", "ok", Some(started));
 
     status["cargo_lock"] = "failed".into();
@@ -201,9 +278,19 @@ fn run_bootstrap(p: &mut Project, ctx: &Ctx, status: &mut Value) -> Result<()> {
     let tools = p.tools().clone();
     let cargo = crate::devenv::need(&tools.cargo, "cargo", &tools.search_path)?;
     let t = Instant::now();
-    let out = run(&Cmd::new(cargo, Env::Exact(env)).arg("generate-lockfile").cwd(&p.root), false, &p.log)?;
+    let out = run(
+        &Cmd::new(cargo, Env::Exact(env))
+            .arg("generate-lockfile")
+            .cwd(&p.root),
+        false,
+        &p.log,
+    )?;
     if !out.ok() {
-        return Err(CliError::new("E_CARGO_FAILED", "cargo generate-lockfile failed").excerpt(out.stderr_tail).log(p.log_shown()));
+        return Err(
+            CliError::new("E_CARGO_FAILED", "cargo generate-lockfile failed")
+                .excerpt(out.stderr_tail)
+                .log(p.log_shown()),
+        );
     }
     status["cargo_lock"] = "ok".into();
     step("new", "cargo generate-lockfile", "ok", Some(t));
@@ -216,15 +303,25 @@ fn run_bootstrap(p: &mut Project, ctx: &Ctx, status: &mut Value) -> Result<()> {
 }
 
 fn commit(dir: &Path, log: &Log) -> Result<()> {
-    let has_identity = git(dir, &["config", "user.email"], log).map(|s| !s.trim().is_empty()).unwrap_or(false);
+    let has_identity = git(dir, &["config", "user.email"], log)
+        .map(|s| !s.trim().is_empty())
+        .unwrap_or(false);
     let mut args = vec![];
     if !has_identity {
         args.extend(["-c", "user.name=rmp", "-c", "user.email=rmp@localhost"]);
     }
-    args.extend(["commit", "-q", "--no-verify", "-m", "Initial app from rmp new"]);
+    args.extend([
+        "commit",
+        "-q",
+        "--no-verify",
+        "-m",
+        "Initial app from rmp new",
+    ]);
     git(dir, &args, log).map(|_| ())
 }
 
 fn pathdiff(dir: &Path, base: &Path) -> String {
-    dir.strip_prefix(base).map(|p| p.display().to_string()).unwrap_or_else(|_| dir.display().to_string())
+    dir.strip_prefix(base)
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| dir.display().to_string())
 }

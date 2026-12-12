@@ -52,25 +52,41 @@ fn valid(dd: &Path, log: &Log) -> bool {
     .unwrap_or(false)
 }
 
-pub fn resolve(flag: Option<&Path>, project: Option<&Path>, org: Option<&Path>, log: &Log) -> Result<Xcode> {
+pub fn resolve(
+    flag: Option<&Path>,
+    project: Option<&Path>,
+    org: Option<&Path>,
+    log: &Log,
+) -> Result<Xcode> {
     let mut tried = Vec::new();
-    let candidates: [(Option<&Path>, &'static str); 3] = [(flag, "flag"), (project, "rmp.toml"), (org, "org.toml")];
+    let candidates: [(Option<&Path>, &'static str); 3] =
+        [(flag, "flag"), (project, "rmp.toml"), (org, "org.toml")];
     for (c, source) in candidates {
         if let Some(c) = c {
             let dd = normalize(c);
             if valid(&dd, log) {
-                return Ok(Xcode { developer_dir: dd, source });
+                return Ok(Xcode {
+                    developer_dir: dd,
+                    source,
+                });
             }
             tried.push(format!("{} ({source})", dd.display()));
             // An explicit choice that does not work is an error, not a reason to fall through silently.
             return Err(not_found(tried));
         }
     }
-    let out = run(&Cmd::new("/usr/bin/xcode-select", Env::Exact(minimal_env(None))).arg("-p"), true, log)?;
+    let out = run(
+        &Cmd::new("/usr/bin/xcode-select", Env::Exact(minimal_env(None))).arg("-p"),
+        true,
+        log,
+    )?;
     if out.ok() {
         let dd = PathBuf::from(out.stdout_str().trim());
         if valid(&dd, log) {
-            return Ok(Xcode { developer_dir: dd, source: "xcode-select" });
+            return Ok(Xcode {
+                developer_dir: dd,
+                source: "xcode-select",
+            });
         }
         tried.push(format!("{} (xcode-select)", dd.display()));
     }
@@ -83,11 +99,19 @@ fn not_found(tried: Vec<String>) -> CliError {
         let mut apps: Vec<PathBuf> = rd
             .flatten()
             .map(|e| e.path())
-            .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("Xcode") && n.to_string_lossy().ends_with(".app")))
+            .filter(|p| {
+                p.file_name().is_some_and(|n| {
+                    n.to_string_lossy().starts_with("Xcode")
+                        && n.to_string_lossy().ends_with(".app")
+                })
+            })
             .collect();
         apps.sort();
         for a in apps {
-            choices.push(Choice { id: a.display().to_string(), label: a.file_name().unwrap().to_string_lossy().into_owned() });
+            choices.push(Choice {
+                id: a.display().to_string(),
+                label: a.file_name().unwrap().to_string_lossy().into_owned(),
+            });
         }
     }
     CliError::new("E_XCODE_NOT_FOUND", "no usable Xcode (it must not be in /nix/store or the Command Line Tools, and must have the iOS Simulator SDK)")
@@ -106,19 +130,40 @@ impl Xcode {
 
     /// (`26.2`, `17C52`).
     pub fn version(&self, log: &Log) -> Result<(String, String)> {
-        let out = run(&Cmd::new("/usr/bin/xcrun", Env::Exact(self.env())).args(["xcodebuild", "-version"]), true, log)?;
+        let out = run(
+            &Cmd::new("/usr/bin/xcrun", Env::Exact(self.env())).args(["xcodebuild", "-version"]),
+            true,
+            log,
+        )?;
         let s = out.stdout_str();
-        let ver = s.lines().find_map(|l| l.strip_prefix("Xcode ")).unwrap_or("").trim().to_owned();
-        let build = s.lines().find_map(|l| l.strip_prefix("Build version ")).unwrap_or("").trim().to_owned();
+        let ver = s
+            .lines()
+            .find_map(|l| l.strip_prefix("Xcode "))
+            .unwrap_or("")
+            .trim()
+            .to_owned();
+        let build = s
+            .lines()
+            .find_map(|l| l.strip_prefix("Build version "))
+            .unwrap_or("")
+            .trim()
+            .to_owned();
         if ver.is_empty() {
-            return Err(CliError::new("E_XCODE_NOT_FOUND", "xcodebuild -version printed nothing").log(log.path.display().to_string()));
+            return Err(
+                CliError::new("E_XCODE_NOT_FOUND", "xcodebuild -version printed nothing")
+                    .log(log.path.display().to_string()),
+            );
         }
         Ok((ver, build))
     }
 
     pub fn sdk_path(&self, sdk: &str, log: &Log) -> Result<PathBuf> {
         let out = run(
-            &Cmd::new("/usr/bin/xcrun", Env::Exact(self.env())).args(["--sdk", sdk, "--show-sdk-path"]),
+            &Cmd::new("/usr/bin/xcrun", Env::Exact(self.env())).args([
+                "--sdk",
+                sdk,
+                "--show-sdk-path",
+            ]),
             true,
             log,
         )?;

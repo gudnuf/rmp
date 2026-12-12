@@ -29,11 +29,15 @@ pub struct Slice {
 
 impl ProjectState {
     pub fn load(root: &Path) -> ProjectState {
-        std::fs::read(root.join(".rmp/state.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+        std::fs::read(root.join(".rmp/state.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
     }
     pub fn save(&self, root: &Path) {
         let p = root.join(".rmp/state.json");
         let _ = std::fs::create_dir_all(root.join(".rmp"));
-        let _ = crate::proc::write_if_changed(&p, &serde_json::to_vec_pretty(self).unwrap_or_default());
+        let _ =
+            crate::proc::write_if_changed(&p, &serde_json::to_vec_pretty(self).unwrap_or_default());
     }
 }

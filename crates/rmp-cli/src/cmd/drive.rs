@@ -13,10 +13,13 @@ pub fn command(p: &mut Project, ctx: &Ctx, a: DriveArgs) -> Result<Value> {
     super::generate::run(&p.root, &p.cfg, &p.names, false, false)?;
     let env = super::bindings::prepare(p, ctx)?;
     let script = match &a.script {
-        Some(f) => std::fs::read(f).map_err(|e| CliError::new("E_USAGE", format!("--script {}: {e}", f.display())))?,
+        Some(f) => std::fs::read(f)
+            .map_err(|e| CliError::new("E_USAGE", format!("--script {}: {e}", f.display())))?,
         None => {
             let mut b = Vec::new();
-            std::io::stdin().read_to_end(&mut b).map_err(|e| CliError::io("stdin", e))?;
+            std::io::stdin()
+                .read_to_end(&mut b)
+                .map_err(|e| CliError::io("stdin", e))?;
             b
         }
     };
@@ -24,7 +27,10 @@ pub fn command(p: &mut Project, ctx: &Ctx, a: DriveArgs) -> Result<Value> {
     let exe = crate::cargo::build_bin(p, &env, "drive", false)?;
     step("drive", "cargo build --bin drive", "ok", Some(t));
 
-    let tmp = tempfile::Builder::new().prefix("rmp-drive").tempdir().map_err(|e| CliError::io("tempdir", e))?;
+    let tmp = tempfile::Builder::new()
+        .prefix("rmp-drive")
+        .tempdir()
+        .map_err(|e| CliError::io("tempdir", e))?;
     let script_path = tmp.path().join("script.jsonl");
     std::fs::write(&script_path, &script).map_err(|e| CliError::io(script_path.display(), e))?;
     let data_dir = match &a.data_dir {
@@ -52,17 +58,35 @@ pub fn command(p: &mut Project, ctx: &Ctx, a: DriveArgs) -> Result<Value> {
     }
     let t = Instant::now();
     let out = run(&cmd, true, &p.log)?;
-    let line = String::from_utf8_lossy(&out.stdout).lines().rev().find(|l| !l.trim().is_empty()).map(str::to_owned);
+    let line = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .map(str::to_owned);
     let v: Value = match line.as_deref().map(serde_json::from_str::<Value>) {
         Some(Ok(v)) if v.get("ok").is_some() => v,
         _ => {
-            let msg = if out.timed_out { "the driver timed out" } else { "the driver exited without a result" };
-            return Err(CliError::new("E_INTERNAL", msg).excerpt(out.stderr_tail).log(p.log_shown()));
+            let msg = if out.timed_out {
+                "the driver timed out"
+            } else {
+                "the driver exited without a result"
+            };
+            return Err(CliError::new("E_INTERNAL", msg)
+                .excerpt(out.stderr_tail)
+                .log(p.log_shown()));
         }
     };
-    step("drive", "drive", if v["ok"] == true { "ok" } else { "failed" }, Some(t));
+    step(
+        "drive",
+        "drive",
+        if v["ok"] == true { "ok" } else { "failed" },
+        Some(t),
+    );
     for w in v["warnings"].as_array().into_iter().flatten() {
-        warn(w["code"].as_str().unwrap_or("W_UNKNOWN"), w["message"].as_str().unwrap_or(""));
+        warn(
+            w["code"].as_str().unwrap_or("W_UNKNOWN"),
+            w["message"].as_str().unwrap_or(""),
+        );
     }
     if v["ok"] == true {
         return Ok(v["result"].clone());
@@ -74,7 +98,9 @@ pub fn command(p: &mut Project, ctx: &Ctx, a: DriveArgs) -> Result<Value> {
         "E_USAGE" => "E_USAGE",
         _ => "E_INTERNAL",
     };
-    let mut err = CliError::new(code, e["message"].as_str().unwrap_or("drive failed")).details(e["details"].clone()).log(p.log_shown());
+    let mut err = CliError::new(code, e["message"].as_str().unwrap_or("drive failed"))
+        .details(e["details"].clone())
+        .log(p.log_shown());
     if !v["result"].is_null() {
         err = err.result(v["result"].clone());
     }

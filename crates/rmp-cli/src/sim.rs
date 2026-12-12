@@ -22,12 +22,21 @@ pub struct Device {
 }
 
 pub fn simctl(x: &Xcode, args: &[&str], log: &Log, timeout: Duration) -> Result<Output> {
-    run(&Cmd::new("/usr/bin/xcrun", Env::Exact(x.env())).arg("simctl").args(args).timeout(timeout), true, log)
+    run(
+        &Cmd::new("/usr/bin/xcrun", Env::Exact(x.env()))
+            .arg("simctl")
+            .args(args)
+            .timeout(timeout),
+        true,
+        log,
+    )
 }
 
 fn json(x: &Xcode, what: &str, log: &Log) -> Result<Value> {
     let out = simctl(x, &["list", what, "--json"], log, Duration::from_secs(60))?;
-    serde_json::from_slice(&out.stdout).map_err(|e| CliError::new("E_INTERNAL", format!("simctl list {what}: {e}")).excerpt(out.stderr_tail))
+    serde_json::from_slice(&out.stdout).map_err(|e| {
+        CliError::new("E_INTERNAL", format!("simctl list {what}: {e}")).excerpt(out.stderr_tail)
+    })
 }
 
 pub struct Runtime {
@@ -56,7 +65,12 @@ pub fn runtimes(x: &Xcode, log: &Log) -> Result<Vec<Runtime>> {
                 .as_array()
                 .into_iter()
                 .flatten()
-                .map(|d| (d["identifier"].as_str().unwrap_or("").to_owned(), d["name"].as_str().unwrap_or("").to_owned()))
+                .map(|d| {
+                    (
+                        d["identifier"].as_str().unwrap_or("").to_owned(),
+                        d["name"].as_str().unwrap_or("").to_owned(),
+                    )
+                })
                 .collect(),
         })
         .collect();
@@ -67,7 +81,14 @@ pub fn runtimes(x: &Xcode, log: &Log) -> Result<Vec<Runtime>> {
 pub fn devices(x: &Xcode, project_name: &str, log: &Log) -> Result<Vec<Device>> {
     let rts = json(x, "runtimes", log)?;
     let rt_name = |id: &str| {
-        rts["runtimes"].as_array().into_iter().flatten().find(|r| r["identifier"] == id).and_then(|r| r["name"].as_str()).unwrap_or(id).to_owned()
+        rts["runtimes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|r| r["identifier"] == id)
+            .and_then(|r| r["name"].as_str())
+            .unwrap_or(id)
+            .to_owned()
     };
     let v = json(x, "devices", log)?;
     let mut out = Vec::new();
@@ -93,7 +114,12 @@ pub fn devices(x: &Xcode, project_name: &str, log: &Log) -> Result<Vec<Device>> 
 }
 
 fn choices(list: &[&Device]) -> Vec<Choice> {
-    list.iter().map(|d| Choice { id: d.udid.clone(), label: format!("{} ({}, {})", d.name, d.runtime, d.state) }).collect()
+    list.iter()
+        .map(|d| Choice {
+            id: d.udid.clone(),
+            label: format!("{} ({}, {})", d.name, d.runtime, d.state),
+        })
+        .collect()
 }
 
 /// `--device` given: by UDID, else by exact name.
@@ -101,15 +127,25 @@ pub fn by_flag(all: &[Device], flag: &str) -> Result<Device> {
     if let Some(d) = all.iter().find(|d| d.udid.eq_ignore_ascii_case(flag)) {
         return Ok(d.clone());
     }
-    let named: Vec<&Device> = all.iter().filter(|d| d.name == flag && d.available).collect();
+    let named: Vec<&Device> = all
+        .iter()
+        .filter(|d| d.name == flag && d.available)
+        .collect();
     match named.len() {
         1 => Ok(named[0].clone()),
-        0 => Err(CliError::new("E_DEVICE_NOT_FOUND", format!("no simulator named or with UDID {flag:?}"))
-            .hint("rmp devices")
-            .choices(choices(&all.iter().filter(|d| d.available).collect::<Vec<_>>()))),
-        n => Err(CliError::new("E_DEVICE_AMBIGUOUS", format!("{n} simulators named {flag}"))
-            .hint("rmp run ios --device <udid>")
-            .choices(choices(&named))),
+        0 => Err(CliError::new(
+            "E_DEVICE_NOT_FOUND",
+            format!("no simulator named or with UDID {flag:?}"),
+        )
+        .hint("rmp devices")
+        .choices(choices(
+            &all.iter().filter(|d| d.available).collect::<Vec<_>>(),
+        ))),
+        n => Err(
+            CliError::new("E_DEVICE_AMBIGUOUS", format!("{n} simulators named {flag}"))
+                .hint("rmp run ios --device <udid>")
+                .choices(choices(&named)),
+        ),
     }
 }
 
@@ -136,8 +172,14 @@ pub fn project_device(p: &Project, x: &Xcode) -> Result<(Device, bool)> {
     let min = ver(&p.cfg.apple.ios_deployment_target);
     let rts = runtimes(x, &p.log)?;
     let rt = rts.iter().find(|r| r.version >= min).ok_or_else(|| {
-        CliError::new("E_SIM_RUNTIME_MISSING", format!("no iOS simulator runtime at or above {}", p.cfg.apple.ios_deployment_target))
-            .hint("xcodebuild -downloadPlatform iOS")
+        CliError::new(
+            "E_SIM_RUNTIME_MISSING",
+            format!(
+                "no iOS simulator runtime at or above {}",
+                p.cfg.apple.ios_deployment_target
+            ),
+        )
+        .hint("xcodebuild -downloadPlatform iOS")
     })?;
     let wanted = &p.cfg.sim.device_type;
     let dt = match rt.device_types.iter().find(|(_, n)| n == wanted) {
@@ -149,18 +191,50 @@ pub fn project_device(p: &Project, x: &Xcode) -> Result<(Device, bool)> {
                 .rev()
                 .find(|(_, n)| n.starts_with("iPhone"))
                 .cloned()
-                .ok_or_else(|| CliError::new("E_SIM_CREATE_FAILED", format!("{} supports no iPhone device type", rt.name)))?;
-            crate::output::warn("W_SIM_DEVICE_TYPE", format!("device type {wanted:?} is not available for {}; using {n}", rt.name));
+                .ok_or_else(|| {
+                    CliError::new(
+                        "E_SIM_CREATE_FAILED",
+                        format!("{} supports no iPhone device type", rt.name),
+                    )
+                })?;
+            crate::output::warn(
+                "W_SIM_DEVICE_TYPE",
+                format!(
+                    "device type {wanted:?} is not available for {}; using {n}",
+                    rt.name
+                ),
+            );
             id
         }
     };
-    let out = simctl(x, &["create", &name, &dt, &rt.identifier], &p.log, Duration::from_secs(120))?;
+    let out = simctl(
+        x,
+        &["create", &name, &dt, &rt.identifier],
+        &p.log,
+        Duration::from_secs(120),
+    )?;
     if !out.ok() {
-        return Err(CliError::new("E_SIM_CREATE_FAILED", format!("simctl create {name} failed")).excerpt(out.stderr_tail).log(p.log_shown()));
+        return Err(CliError::new(
+            "E_SIM_CREATE_FAILED",
+            format!("simctl create {name} failed"),
+        )
+        .excerpt(out.stderr_tail)
+        .log(p.log_shown()));
     }
     let udid = out.stdout_str().trim().to_owned();
     remember(p, &udid);
-    Ok((Device { udid, name: name.clone(), runtime: rt.name.clone(), state: "Shutdown".into(), kind: "simulator", owned: true, available: true }, true))
+    Ok((
+        Device {
+            udid,
+            name: name.clone(),
+            runtime: rt.name.clone(),
+            state: "Shutdown".into(),
+            kind: "simulator",
+            owned: true,
+            available: true,
+        },
+        true,
+    ))
 }
 
 fn remember(p: &Project, udid: &str) {
@@ -174,14 +248,32 @@ fn remember(p: &Project, udid: &str) {
 pub fn boot(p: &Project, x: &Xcode, d: &Device) -> Result<()> {
     if d.state != "Booted" {
         let out = simctl(x, &["boot", &d.udid], &p.log, Duration::from_secs(120))?;
-        let already = out.stderr_tail.iter().any(|l| l.contains("current state: Booted"));
+        let already = out
+            .stderr_tail
+            .iter()
+            .any(|l| l.contains("current state: Booted"));
         if !out.ok() && !already {
-            return Err(CliError::new("E_SIM_BOOT_FAILED", format!("simctl boot {} failed", d.name)).excerpt(out.stderr_tail).log(p.log_shown()));
+            return Err(CliError::new(
+                "E_SIM_BOOT_FAILED",
+                format!("simctl boot {} failed", d.name),
+            )
+            .excerpt(out.stderr_tail)
+            .log(p.log_shown()));
         }
     }
-    let out = simctl(x, &["bootstatus", &d.udid, "-b"], &p.log, Duration::from_secs(180))?;
+    let out = simctl(
+        x,
+        &["bootstatus", &d.udid, "-b"],
+        &p.log,
+        Duration::from_secs(180),
+    )?;
     if !out.ok() {
-        return Err(CliError::new("E_SIM_BOOT_FAILED", format!("{} did not finish booting", d.name)).excerpt(out.stderr_tail).log(p.log_shown()));
+        return Err(CliError::new(
+            "E_SIM_BOOT_FAILED",
+            format!("{} did not finish booting", d.name),
+        )
+        .excerpt(out.stderr_tail)
+        .log(p.log_shown()));
     }
     Ok(())
 }
@@ -196,9 +288,12 @@ pub fn resolve(p: &Project, x: &Xcode, flag: Option<&str>, create: bool) -> Resu
         None if create => project_device(p, x),
         None => {
             let all = devices(x, &p.names.simulator(&p.root), &p.log)?;
-            project_existing(p, &all).map(|d| (d, false)).ok_or_else(|| {
-                CliError::new("E_NO_APP_DATA", "this project has no simulator yet").hint("rmp run ios")
-            })
+            project_existing(p, &all)
+                .map(|d| (d, false))
+                .ok_or_else(|| {
+                    CliError::new("E_NO_APP_DATA", "this project has no simulator yet")
+                        .hint("rmp run ios")
+                })
         }
     }
 }
@@ -208,17 +303,32 @@ mod tests {
     use super::*;
 
     fn dev(udid: &str, name: &str) -> Device {
-        Device { udid: udid.into(), name: name.into(), runtime: "iOS 26.2".into(), state: "Shutdown".into(), kind: "simulator", owned: false, available: true }
+        Device {
+            udid: udid.into(),
+            name: name.into(),
+            runtime: "iOS 26.2".into(),
+            state: "Shutdown".into(),
+            kind: "simulator",
+            owned: false,
+            available: true,
+        }
     }
 
     #[test]
     fn flag_resolution() {
-        let all = [dev("A1", "rmp-dup"), dev("B2", "rmp-dup"), dev("C3", "solo")];
+        let all = [
+            dev("A1", "rmp-dup"),
+            dev("B2", "rmp-dup"),
+            dev("C3", "solo"),
+        ];
         assert_eq!(by_flag(&all, "solo").unwrap().udid, "C3");
         assert_eq!(by_flag(&all, "a1").unwrap().udid, "A1");
         let e = by_flag(&all, "rmp-dup").unwrap_err();
         assert_eq!(e.code, "E_DEVICE_AMBIGUOUS");
         assert_eq!(e.choices.len(), 2);
-        assert_eq!(by_flag(&all, "nope").unwrap_err().code, "E_DEVICE_NOT_FOUND");
+        assert_eq!(
+            by_flag(&all, "nope").unwrap_err().code,
+            "E_DEVICE_NOT_FOUND"
+        );
     }
 }

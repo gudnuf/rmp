@@ -5,7 +5,12 @@ use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
 
 #[derive(Debug, Parser)]
-#[command(name = "rmp", version, about = "Build, run and inspect Rust multi-platform apps", disable_help_subcommand = true)]
+#[command(
+    name = "rmp",
+    version,
+    about = "Build, run and inspect Rust multi-platform apps",
+    disable_help_subcommand = true
+)]
 pub struct Cli {
     #[command(flatten)]
     pub global: Global,
@@ -232,7 +237,13 @@ impl Command {
     pub fn reserved(&self) -> Option<&'static str> {
         match self {
             Command::Dev(_) | Command::Logs(_) => Some("M2"),
-            Command::Upgrade(_) | Command::Release(_) | Command::Asc(_) | Command::Icon(_) | Command::Kit(_) | Command::Org(_) | Command::Agent(_) => Some("M3"),
+            Command::Upgrade(_)
+            | Command::Release(_)
+            | Command::Asc(_)
+            | Command::Icon(_)
+            | Command::Kit(_)
+            | Command::Org(_)
+            | Command::Agent(_) => Some("M3"),
             _ => None,
         }
     }

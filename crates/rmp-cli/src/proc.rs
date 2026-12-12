@@ -33,7 +33,14 @@ pub struct Cmd {
 
 impl Cmd {
     pub fn new(program: impl Into<PathBuf>, env: Env) -> Self {
-        Cmd { program: program.into(), args: Vec::new(), env, cwd: None, timeout: Duration::from_secs(600), stdin: None }
+        Cmd {
+            program: program.into(),
+            args: Vec::new(),
+            env,
+            cwd: None,
+            timeout: Duration::from_secs(600),
+            stdin: None,
+        }
     }
     pub fn arg(mut self, a: impl Into<OsString>) -> Self {
         self.args.push(a.into());
@@ -55,6 +62,7 @@ impl Cmd {
         self.timeout = t;
         self
     }
+    #[cfg(test)]
     pub fn stdin(mut self, bytes: Vec<u8>) -> Self {
         self.stdin = Some(bytes);
         self
@@ -76,6 +84,7 @@ pub struct Output {
     pub stdout: Vec<u8>,
     pub stderr_tail: Vec<String>,
     pub timed_out: bool,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub elapsed: Duration,
 }
 
@@ -98,16 +107,27 @@ pub struct Log {
 
 impl Log {
     pub fn new(path: PathBuf, verbose: bool) -> Log {
-        Log { path, file: Arc::new(Mutex::new(None)), verbose }
+        Log {
+            path,
+            file: Arc::new(Mutex::new(None)),
+            verbose,
+        }
     }
 
     pub fn write(&self, bytes: &[u8]) {
-        let mut g = self.file.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut g = self
+            .file
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if g.is_none() {
             if let Some(d) = self.path.parent() {
                 let _ = std::fs::create_dir_all(d);
             }
-            *g = std::fs::OpenOptions::new().create(true).append(true).open(&self.path).ok();
+            *g = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&self.path)
+                .ok();
         }
         if let Some(f) = g.as_mut() {
             let _ = f.write_all(bytes);
@@ -142,13 +162,21 @@ pub fn run(cmd: &Cmd, capture: bool, log: &Log) -> Result<Output> {
     if let Some(d) = &cmd.cwd {
         c.current_dir(d);
     }
-    c.stdin(if cmd.stdin.is_some() { Stdio::piped() } else { Stdio::null() });
+    c.stdin(if cmd.stdin.is_some() {
+        Stdio::piped()
+    } else {
+        Stdio::null()
+    });
     c.stdout(Stdio::piped());
     c.stderr(Stdio::piped());
     let started = Instant::now();
     let mut child = c.spawn().map_err(|e| {
         CliError::new(
-            if e.kind() == std::io::ErrorKind::NotFound { "E_TOOL_MISSING" } else { "E_IO" },
+            if e.kind() == std::io::ErrorKind::NotFound {
+                "E_TOOL_MISSING"
+            } else {
+                "E_IO"
+            },
             format!("cannot run {}: {e}", cmd.program.display()),
         )
     })?;
@@ -218,30 +246,54 @@ pub fn run(cmd: &Cmd, capture: bool, log: &Log) -> Result<Output> {
     };
     let stdout = out_thread.join().unwrap_or_default();
     let tail = err_thread.join().unwrap_or_default();
-    let stderr_tail: Vec<String> =
-        String::from_utf8_lossy(&tail).lines().rev().take(40).map(str::to_owned).collect::<Vec<_>>().into_iter().rev().collect();
+    let stderr_tail: Vec<String> = String::from_utf8_lossy(&tail)
+        .lines()
+        .rev()
+        .take(40)
+        .map(str::to_owned)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
     let elapsed = started.elapsed();
     let code = status.and_then(|s| s.code());
     log.note(&format!(
         "exit {} in {:.1}s{}",
-        code.map(|c| c.to_string()).unwrap_or_else(|| "signal".into()),
+        code.map(|c| c.to_string())
+            .unwrap_or_else(|| "signal".into()),
         elapsed.as_secs_f64(),
         if timed_out { " (timed out)" } else { "" }
     ));
-    Ok(Output { code, stdout, stderr_tail, timed_out, elapsed })
+    Ok(Output {
+        code,
+        stdout,
+        stderr_tail,
+        timed_out,
+        elapsed,
+    })
 }
 
 pub fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// UTC timestamp for file names: `20261207T164501Z`.
 pub fn utc_stamp() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     let days = (secs / 86400) as i64;
     let rem = secs % 86400;
     let (y, m, d) = civil(days);
-    format!("{y:04}{m:02}{d:02}T{:02}{:02}{:02}Z", rem / 3600, (rem % 3600) / 60, rem % 60)
+    format!(
+        "{y:04}{m:02}{d:02}T{:02}{:02}{:02}Z",
+        rem / 3600,
+        (rem % 3600) / 60,
+        rem % 60
+    )
 }
 
 fn civil(z: i64) -> (i64, u32, u32) {
@@ -253,7 +305,15 @@ fn civil(z: i64) -> (i64, u32, u32) {
     let mp = (5 * doy + 2) / 153;
     let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
     let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (if m <= 2 { yoe + era * 400 + 1 } else { yoe + era * 400 }, m, d)
+    (
+        if m <= 2 {
+            yoe + era * 400 + 1
+        } else {
+            yoe + era * 400
+        },
+        m,
+        d,
+    )
 }
 
 /// Write `bytes` to `path` only if they differ (mtimes are preserved otherwise). Returns true if written.
@@ -283,7 +343,9 @@ pub fn which_in(path_var: &str, name: &str) -> Option<PathBuf> {
 
 pub fn is_executable(p: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(p).map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
+    std::fs::metadata(p)
+        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
 }
 
 #[cfg(test)]
@@ -305,8 +367,14 @@ mod tests {
     fn timeout_kills() {
         let dir = tempfile::tempdir().unwrap();
         let log = Log::new(dir.path().join("t.log"), false);
-        let out = run(&Cmd::new("/bin/sleep", Env::Inherit).arg("5").timeout(Duration::from_millis(200)), false, &log)
-            .unwrap();
+        let out = run(
+            &Cmd::new("/bin/sleep", Env::Inherit)
+                .arg("5")
+                .timeout(Duration::from_millis(200)),
+            false,
+            &log,
+        )
+        .unwrap();
         assert!(out.timed_out && !out.ok());
         assert!(out.elapsed < Duration::from_secs(2));
     }
@@ -315,7 +383,12 @@ mod tests {
     fn stdin_is_fed() {
         let dir = tempfile::tempdir().unwrap();
         let log = Log::new(dir.path().join("t.log"), false);
-        let out = run(&Cmd::new("/bin/cat", Env::Inherit).stdin(b"hello".to_vec()), true, &log).unwrap();
+        let out = run(
+            &Cmd::new("/bin/cat", Env::Inherit).stdin(b"hello".to_vec()),
+            true,
+            &log,
+        )
+        .unwrap();
         assert_eq!(out.stdout_str(), "hello");
     }
 

@@ -1,5 +1,8 @@
 //! rmp: build, run and inspect Rust multi-platform apps. See docs/cli.md and M1-SPEC section 8.
 
+// CliError is deliberately rich (hint, choices, log, excerpt, details) and only built on the failure path.
+#![allow(clippy::result_large_err)]
+
 mod cargo;
 mod cli;
 mod cmd;
@@ -11,8 +14,8 @@ mod lock;
 mod org;
 mod output;
 mod proc;
-mod sim;
 mod project;
+mod sim;
 mod state;
 mod statefields;
 mod template;
@@ -33,27 +36,56 @@ fn main() -> ExitCode {
         Ok(c) => c,
         Err(e) => {
             use clap::error::ErrorKind;
-            if matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand)
-                && !(e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand && output::json_mode(false, false))
+            if matches!(
+                e.kind(),
+                ErrorKind::DisplayHelp
+                    | ErrorKind::DisplayVersion
+                    | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+            ) && !(e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+                && output::json_mode(false, false))
             {
                 let _ = e.print();
                 return ExitCode::SUCCESS;
             }
-            let json = output::json_mode(raw.iter().any(|a| a == "--json"), raw.iter().any(|a| a == "--human"));
+            let json = output::json_mode(
+                raw.iter().any(|a| a == "--json"),
+                raw.iter().any(|a| a == "--human"),
+            );
             let msg = e.render().to_string();
-            let first = msg.lines().next().unwrap_or("").trim_start_matches("error: ").to_owned();
-            let err = CliError::new("E_USAGE", first).hint("rmp --help").detail("usage", msg);
-            output::print(json, &output::envelope_err(&cli::guess_command(&raw), started, &err));
+            let first = msg
+                .lines()
+                .next()
+                .unwrap_or("")
+                .trim_start_matches("error: ")
+                .to_owned();
+            let err = CliError::new("E_USAGE", first)
+                .hint("rmp --help")
+                .detail("usage", msg);
+            output::print(
+                json,
+                &output::envelope_err(&cli::guess_command(&raw), started, &err),
+            );
             return ExitCode::from(2);
         }
     };
     let json = output::json_mode(cli.global.json, cli.global.human);
     let name = cli.cmd.name();
-    let ctx = Ctx { command: name.clone(), verbose: cli.global.verbose, cwd: cli.global.cwd.clone(), xcode_flag: cli.global.xcode.clone() };
-    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| dispatch(&ctx, cli.cmd)));
+    let ctx = Ctx {
+        command: name.clone(),
+        verbose: cli.global.verbose,
+        cwd: cli.global.cwd.clone(),
+        xcode_flag: cli.global.xcode.clone(),
+    };
+    let outcome =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| dispatch(&ctx, cli.cmd)));
     let outcome = outcome.unwrap_or_else(|p| {
-        let m = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default();
-        Err(CliError::new("E_INTERNAL", format!("rmp panicked: {m}")).hint("please report this at https://github.com/damsac/rmp/issues"))
+        let m = p
+            .downcast_ref::<&str>()
+            .map(|s| s.to_string())
+            .or_else(|| p.downcast_ref::<String>().cloned())
+            .unwrap_or_default();
+        Err(CliError::new("E_INTERNAL", format!("rmp panicked: {m}"))
+            .hint("please report this at https://github.com/damsac/rmp/issues"))
     });
     match outcome {
         Ok(result) => {
@@ -140,6 +172,9 @@ fn dispatch(ctx: &Ctx, cmd: Command) -> Result<Value> {
 }
 
 fn not_implemented(name: &str, milestone: &str) -> CliError {
-    CliError::new("E_NOT_IMPLEMENTED", format!("rmp {name} is planned for {milestone}"))
-        .details(json!({"milestone": milestone}))
+    CliError::new(
+        "E_NOT_IMPLEMENTED",
+        format!("rmp {name} is planned for {milestone}"),
+    )
+    .details(json!({"milestone": milestone}))
 }

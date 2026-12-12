@@ -56,7 +56,10 @@ pub struct CoreSection {
 }
 impl Default for CoreSection {
     fn default() -> Self {
-        CoreSection { features: vec![], default_features: true }
+        CoreSection {
+            features: vec![],
+            default_features: true,
+        }
     }
 }
 fn yes() -> bool {
@@ -130,7 +133,9 @@ pub struct SimSection {
 }
 impl Default for SimSection {
     fn default() -> Self {
-        SimSection { device_type: default_device_type() }
+        SimSection {
+            device_type: default_device_type(),
+        }
     }
 }
 fn default_device_type() -> String {
@@ -230,13 +235,26 @@ impl Names {
         format!("apple/Packages/{}", self.swift_module)
     }
     pub fn bindings_swift(&self) -> String {
-        format!("{}/Sources/{}/{}.swift", self.package_dir(), self.swift_module, self.swift_module)
+        format!(
+            "{}/Sources/{}/{}.swift",
+            self.package_dir(),
+            self.swift_module,
+            self.swift_module
+        )
     }
     pub fn contract_swift(&self) -> String {
-        format!("{}/Sources/{}/Contract.swift", self.package_dir(), self.swift_module)
+        format!(
+            "{}/Sources/{}/Contract.swift",
+            self.package_dir(),
+            self.swift_module
+        )
     }
     pub fn xcframework(&self) -> String {
-        format!("{}/Artifacts/{}.xcframework", self.package_dir(), self.ffi_module)
+        format!(
+            "{}/Artifacts/{}.xcframework",
+            self.package_dir(),
+            self.ffi_module
+        )
     }
     pub fn staticlib_file(&self) -> String {
         format!("lib{}.a", self.core_lib)
@@ -251,9 +269,12 @@ pub fn swift_field_name(rust: &str) -> String {
 impl RmpToml {
     pub fn parse(text: &str, path: &Path) -> Result<RmpToml> {
         let cfg: RmpToml = toml::from_str(text).map_err(|e| {
-            CliError::new("E_CONFIG_INVALID", format!("{}: {}", path.display(), e.message().trim()))
-                .detail("file", path.display().to_string())
-                .detail("span", format!("{:?}", e.span()))
+            CliError::new(
+                "E_CONFIG_INVALID",
+                format!("{}: {}", path.display(), e.message().trim()),
+            )
+            .detail("file", path.display().to_string())
+            .detail("span", format!("{:?}", e.span()))
         })?;
         cfg.validate(path)?;
         Ok(cfg)
@@ -266,9 +287,18 @@ impl RmpToml {
     }
 
     fn validate(&self, path: &Path) -> Result<()> {
-        let bad = |m: String| Err(CliError::new("E_CONFIG_INVALID", format!("{}: {m}", path.display())));
+        let bad = |m: String| {
+            Err(CliError::new(
+                "E_CONFIG_INVALID",
+                format!("{}: {m}", path.display()),
+            ))
+        };
         if self.schema != 1 {
-            return bad(format!("schema = {} is not supported by rmp {} (expected 1)", self.schema, crate::output::VERSION));
+            return bad(format!(
+                "schema = {} is not supported by rmp {} (expected 1)",
+                self.schema,
+                crate::output::VERSION
+            ));
         }
         if !valid_name(&self.app.name) {
             return bad(format!(
@@ -277,19 +307,26 @@ impl RmpToml {
             ));
         }
         if !valid_bundle_id(&self.app.bundle_id) {
-            return bad(format!("[app] bundle_id {:?} is not a reverse-DNS identifier", self.app.bundle_id));
+            return bad(format!(
+                "[app] bundle_id {:?} is not a reverse-DNS identifier",
+                self.app.bundle_id
+            ));
         }
         if self.apple.platforms.is_empty() {
             return bad("[apple] platforms must list at least one of \"ios\", \"macos\"".into());
         }
         for p in &self.apple.platforms {
             if p != "ios" && p != "macos" {
-                return bad(format!("[apple] platforms: unknown platform {p:?} (M1 supports \"ios\" and \"macos\")"));
+                return bad(format!(
+                    "[apple] platforms: unknown platform {p:?} (M1 supports \"ios\" and \"macos\")"
+                ));
             }
         }
         for t in self.targets.keys() {
             if !["ios-sim", "ios-device", "macos"].contains(&t.as_str()) {
-                return bad(format!("[targets.{t}]: unknown target (expected ios-sim, ios-device, macos)"));
+                return bad(format!(
+                    "[targets.{t}]: unknown target (expected ios-sim, ios-device, macos)"
+                ));
             }
         }
         if !self.kits.is_empty() {
@@ -303,7 +340,10 @@ impl RmpToml {
     }
 
     pub fn display_name(&self) -> String {
-        self.app.display_name.clone().unwrap_or_else(|| title_case(&self.app.name))
+        self.app
+            .display_name
+            .clone()
+            .unwrap_or_else(|| title_case(&self.app.name))
     }
 
     pub fn has_platform(&self, p: &str) -> bool {
@@ -345,7 +385,10 @@ mod tests {
         assert_eq!(n.ffi_module, "MyAppCoreFFI");
         assert_eq!(n.xcode, "MyApp");
         assert!(n.simulator(Path::new("/x/y")).starts_with("rmp-my-app-"));
-        assert_eq!(n.simulator(Path::new("/x/y")).len(), "rmp-my-app-".len() + 8);
+        assert_eq!(
+            n.simulator(Path::new("/x/y")).len(),
+            "rmp-my-app-".len() + 8
+        );
         assert_eq!(title_case("my-app"), "My App");
         assert_eq!(swift_field_name("item_total"), "itemTotal");
     }
@@ -355,7 +398,16 @@ mod tests {
         for ok in ["demo", "my-app", "a1", "a-1-b"] {
             assert!(valid_name(ok), "{ok}");
         }
-        for bad in ["", "Demo", "1a", "my_app", "a--b", "a-", "-a", &"a".repeat(33)] {
+        for bad in [
+            "",
+            "Demo",
+            "1a",
+            "my_app",
+            "a--b",
+            "a-",
+            "-a",
+            &"a".repeat(33),
+        ] {
             assert!(!valid_name(bad), "{bad}");
         }
         assert!(valid_bundle_id("com.damsac.demo"));
@@ -365,15 +417,31 @@ mod tests {
 
     #[test]
     fn config_defaults_and_errors() {
-        let c = RmpToml::parse("schema = 1\n[app]\nname = \"demo\"\nbundle_id = \"com.x.demo\"\n", Path::new("rmp.toml")).unwrap();
+        let c = RmpToml::parse(
+            "schema = 1\n[app]\nname = \"demo\"\nbundle_id = \"com.x.demo\"\n",
+            Path::new("rmp.toml"),
+        )
+        .unwrap();
         assert_eq!(c.display_name(), "Demo");
         assert_eq!(c.apple.platforms, vec!["ios", "macos"]);
         assert_eq!(c.sim.device_type, "iPhone 17");
-        let e = RmpToml::parse("schema = 2\n[app]\nname = \"demo\"\nbundle_id = \"com.x.demo\"\n", Path::new("rmp.toml")).unwrap_err();
+        let e = RmpToml::parse(
+            "schema = 2\n[app]\nname = \"demo\"\nbundle_id = \"com.x.demo\"\n",
+            Path::new("rmp.toml"),
+        )
+        .unwrap_err();
         assert_eq!(e.code, "E_CONFIG_INVALID");
-        let e = RmpToml::parse("schema = 1\n[app]\nname = \"demo\"\nbundle_id = \"com.x.demo\"\n[kits]\nsync = true\n", Path::new("rmp.toml")).unwrap_err();
+        let e = RmpToml::parse(
+            "schema = 1\n[app]\nname = \"demo\"\nbundle_id = \"com.x.demo\"\n[kits]\nsync = true\n",
+            Path::new("rmp.toml"),
+        )
+        .unwrap_err();
         assert!(e.message.contains("[kits]"));
-        let e = RmpToml::parse("schema = 1\nbogus = 1\n[app]\nname = \"demo\"\nbundle_id = \"com.x.demo\"\n", Path::new("rmp.toml")).unwrap_err();
+        let e = RmpToml::parse(
+            "schema = 1\nbogus = 1\n[app]\nname = \"demo\"\nbundle_id = \"com.x.demo\"\n",
+            Path::new("rmp.toml"),
+        )
+        .unwrap_err();
         assert_eq!(e.code, "E_CONFIG_INVALID");
     }
 }
