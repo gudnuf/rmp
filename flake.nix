@@ -30,7 +30,7 @@
         let
           toolchain = toolchainFor pkgs rustVersionPinned;
           rustPlatform = pkgs.makeRustPlatform { cargo = toolchain; rustc = toolchain; };
-          manifest = (pkgs.lib.importTOML ./crates/rmp-cli/Cargo.toml).package;
+          manifest = (pkgs.lib.importTOML ./Cargo.toml).workspace.package;
         in
         rustPlatform.buildRustPackage {
           pname = "rmp";
