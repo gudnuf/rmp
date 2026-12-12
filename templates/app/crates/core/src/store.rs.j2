@@ -1,0 +1,132 @@
+//! The SQLite store: the only place that writes SQL (`rmp check` enforces this).
+//!
+//! `apply` inserts the op into `rmp_journal` with `INSERT OR IGNORE` and, only if that inserted a row,
+//! applies the change, in one transaction. The same op twice is a no-op, and the journal alone rebuilds the
+//! data (`TestCore::assert_replay_equivalent`). Ids are UUIDv7, deletes are tombstones, the count is
+//! last-writer-wins by hybrid logical clock. Reads are served from memory, so `view()` does no IO.
+
+use crate::app::Mutation;
+use crate::state::Item;
+use rmp_runtime::{Hlc, Op};
+use rusqlite::{Connection, OptionalExtension, params};
+use std::path::Path;
+
+pub struct Store {
+    conn: Connection,
+    count: i64,
+    /// Live items, newest first.
+    items: Vec<Item>,
+}
+
+impl Store {
+    pub fn open(path: &Path) -> rusqlite::Result<Store> {
+        let conn = Connection::open(path)?;
+        conn.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             CREATE TABLE IF NOT EXISTS rmp_journal (
+                 op_id TEXT PRIMARY KEY,
+                 hlc_wall INTEGER NOT NULL,
+                 hlc_counter INTEGER NOT NULL,
+                 device_id TEXT NOT NULL,
+                 mutation TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS items (
+                 id TEXT PRIMARY KEY,
+                 title TEXT NOT NULL,
+                 created_at INTEGER NOT NULL,
+                 deleted_at INTEGER
+             );
+             CREATE TABLE IF NOT EXISTS counter (
+                 id INTEGER PRIMARY KEY CHECK (id = 1),
+                 value INTEGER NOT NULL,
+                 hlc_wall INTEGER NOT NULL,
+                 hlc_counter INTEGER NOT NULL
+             );",
+        )?;
+        let mut s = Store { conn, count: 0, items: Vec::new() };
+        s.reload()?;
+        Ok(s)
+    }
+
+    fn reload(&mut self) -> rusqlite::Result<()> {
+        self.count = self.conn.query_row("SELECT value FROM counter WHERE id = 1", [], |r| r.get(0)).optional()?.unwrap_or(0);
+        let mut stmt = self.conn.prepare(
+            "SELECT id, title, created_at FROM items WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC",
+        )?;
+        self.items = stmt
+            .query_map([], |r| Ok(Item { id: r.get(0)?, title: r.get(1)?, created_at: r.get::<_, i64>(2)? as u64 }))?
+            .collect::<Result<_, _>>()?;
+        Ok(())
+    }
+
+    pub fn count(&self) -> i64 {
+        self.count
+    }
+
+    pub fn items(&self) -> &[Item] {
+        &self.items
+    }
+
+    /// The newest clock value in the journal; `on_start` seeds the runtime's clock with it.
+    pub fn max_hlc(&self) -> Hlc {
+        self.conn
+            .query_row(
+                "SELECT hlc_wall, hlc_counter FROM rmp_journal ORDER BY hlc_wall DESC, hlc_counter DESC LIMIT 1",
+                [],
+                |r| Ok(Hlc { wall_ms: r.get::<_, i64>(0)? as u64, counter: r.get::<_, i64>(1)? as u32 }),
+            )
+            .optional()
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+    }
+
+    pub fn apply(&mut self, op: &Op<Mutation>) -> Result<(), StoreError> {
+        let tx = self.conn.transaction()?;
+        let inserted = tx.execute(
+            "INSERT OR IGNORE INTO rmp_journal (op_id, hlc_wall, hlc_counter, device_id, mutation) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                op.id.to_string(),
+                op.hlc.wall_ms as i64,
+                op.hlc.counter as i64,
+                op.device.to_string(),
+                serde_json::to_string(&op.mutation)?
+            ],
+        )?;
+        if inserted == 1 {
+            match &op.mutation {
+                Mutation::ItemAdded { id, title, at } => {
+                    tx.execute(
+                        "INSERT OR IGNORE INTO items (id, title, created_at) VALUES (?1, ?2, ?3)",
+                        params![id, title, *at as i64],
+                    )?;
+                }
+                Mutation::ItemDeleted { id, at } => {
+                    tx.execute("UPDATE items SET deleted_at = ?2 WHERE id = ?1 AND deleted_at IS NULL", params![id, *at as i64])?;
+                }
+                Mutation::CountSet { value } => {
+                    tx.execute(
+                        "INSERT INTO counter (id, value, hlc_wall, hlc_counter) VALUES (1, ?1, ?2, ?3)
+                         ON CONFLICT (id) DO UPDATE SET value = excluded.value, hlc_wall = excluded.hlc_wall,
+                             hlc_counter = excluded.hlc_counter
+                         WHERE (excluded.hlc_wall, excluded.hlc_counter) > (counter.hlc_wall, counter.hlc_counter)",
+                        params![value, op.hlc.wall_ms as i64, op.hlc.counter as i64],
+                    )?;
+                }
+            }
+        }
+        tx.commit()?;
+        if inserted == 1 {
+            self.reload()?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    #[error("sqlite: {0}")]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("json: {0}")]
+    Json(#[from] serde_json::Error),
+}

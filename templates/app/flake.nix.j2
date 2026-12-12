@@ -1,0 +1,18 @@
+{
+  description = "{{ name }}: rmp app (Rust core, SwiftUI shells)";
+
+  inputs = {
+    rmp.url = "{{ rmp_flake_url }}";
+    nixpkgs.follows = "rmp/nixpkgs";
+    flake-utils.follows = "rmp/flake-utils";
+  };
+
+  outputs = { self, nixpkgs, flake-utils, rmp }:
+    flake-utils.lib.eachDefaultSystem (system: {
+      devShells.default = rmp.lib.mkAppShell {
+        inherit system;
+        # extraPackages = pkgs: [ pkgs.cmake ];      # then add "cmake" to rmp.toml [env] path_tools
+        # env = { WHISPER_DONT_GENERATE_BINDINGS = "1"; };   # then add the name to rmp.toml [env] pass
+      };
+    });
+}

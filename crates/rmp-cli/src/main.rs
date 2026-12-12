@@ -1,1 +1,112 @@
-fn main() {}
+//! rmp: build, run and inspect Rust multi-platform apps. See docs/cli.md and M1-SPEC section 8.
+
+mod cargo;
+mod cli;
+mod cmd;
+mod config;
+mod devenv;
+mod env;
+mod error;
+mod lock;
+mod org;
+mod output;
+mod proc;
+mod project;
+mod state;
+mod statefields;
+mod template;
+mod xcode;
+
+use clap::Parser;
+use cli::{Cli, Command};
+use error::{CliError, Result};
+use project::Ctx;
+use serde_json::{Value, json};
+use std::process::ExitCode;
+use std::time::{Duration, Instant};
+
+fn main() -> ExitCode {
+    let started = Instant::now();
+    let raw: Vec<String> = std::env::args().collect();
+    let cli = match Cli::try_parse_from(&raw) {
+        Ok(c) => c,
+        Err(e) => {
+            use clap::error::ErrorKind;
+            if matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand)
+                && !(e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand && output::json_mode(false, false))
+            {
+                let _ = e.print();
+                return ExitCode::SUCCESS;
+            }
+            let json = output::json_mode(raw.iter().any(|a| a == "--json"), raw.iter().any(|a| a == "--human"));
+            let msg = e.render().to_string();
+            let first = msg.lines().next().unwrap_or("").trim_start_matches("error: ").to_owned();
+            let err = CliError::new("E_USAGE", first).hint("rmp --help").detail("usage", msg);
+            output::print(json, &output::envelope_err(&cli::guess_command(&raw), started, &err));
+            return ExitCode::from(2);
+        }
+    };
+    let json = output::json_mode(cli.global.json, cli.global.human);
+    let name = cli.cmd.name();
+    let ctx = Ctx { command: name.clone(), verbose: cli.global.verbose, cwd: cli.global.cwd.clone(), xcode_flag: cli.global.xcode.clone() };
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| dispatch(&ctx, cli.cmd)));
+    let outcome = outcome.unwrap_or_else(|p| {
+        let m = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default();
+        Err(CliError::new("E_INTERNAL", format!("rmp panicked: {m}")).hint("please report this at https://github.com/damsac/rmp/issues"))
+    });
+    match outcome {
+        Ok(result) => {
+            output::print(json, &output::envelope_ok(&name, started, result));
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            output::print(json, &output::envelope_err(&name, started, &e));
+            ExitCode::from(e.exit_code())
+        }
+    }
+}
+
+const LOCK_WAIT: Duration = Duration::from_secs(600);
+
+fn dispatch(ctx: &Ctx, cmd: Command) -> Result<Value> {
+    if let Some(m) = cmd.reserved() {
+        return Err(not_implemented(&cmd.name(), m));
+    }
+    match cmd {
+        Command::Version => Ok(cmd::version::command()),
+        Command::New(a) => cmd::new::command(
+            ctx,
+            cmd::new::NewArgs {
+                name: a.name,
+                bundle_id: a.bundle_id,
+                display_name: a.display_name,
+                dir: a.dir,
+                platforms: a.platforms,
+                no_git: a.no_git,
+                no_bootstrap: a.no_bootstrap,
+                rmp_source: a.rmp_source,
+                rmp_rev: a.rmp_rev,
+            },
+        ),
+        Command::Gen { check, prune_link } => {
+            let p = ctx.project()?;
+            let _l = lock::acquire(&p.root, "gen", LOCK_WAIT)?;
+            cmd::generate::command(&p, check, prune_link)
+        }
+        Command::Bindings { check } => {
+            let mut p = ctx.project()?;
+            p.load_dev()?;
+            let _l = lock::acquire(&p.root, "bindings", LOCK_WAIT)?;
+            cmd::bindings::run(&mut p, ctx, check)
+        }
+        Command::Shot { platform, .. } if platform == "macos" => Err(not_implemented("shot macos", "M2")
+            .hint("rmp shot ios")
+            .detail("reason", "window capture on macOS needs the Screen Recording permission, which an agent cannot grant itself")),
+        other => Err(CliError::new("E_INTERNAL", format!("rmp {} is not built yet", other.name()))),
+    }
+}
+
+fn not_implemented(name: &str, milestone: &str) -> CliError {
+    CliError::new("E_NOT_IMPLEMENTED", format!("rmp {name} is planned for {milestone}"))
+        .details(json!({"milestone": milestone}))
+}

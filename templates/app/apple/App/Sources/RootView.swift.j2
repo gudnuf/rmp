@@ -1,0 +1,111 @@
+import SwiftUI
+import {{ swift_module }}
+
+/// Renders `store.state` and sends actions. No logic lives here: it is all in crates/core.
+struct RootView: View {
+    let store: CoreStore
+
+    var body: some View {
+        if let fault = store.fault {
+            FaultView(fault: fault) { store.restart() }
+        } else if let message = store.initError {
+            InitFailureView(message: message)
+        } else {
+            VStack(spacing: 0) {
+                if store.info.ephemeral {
+                    Text("DEMO DATA")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(Color.yellow, in: Capsule())
+                }
+                switch store.state.route {
+                case .home:
+                    HomeView(store: store)
+                case .settings:
+                    SettingsView(store: store)
+                }
+            }
+        }
+    }
+}
+
+struct HomeView: View {
+    let store: CoreStore
+    @State private var draft = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("{{ display_name }}").font(.largeTitle.bold())
+                Spacer()
+                Button("Settings") { store.dispatch(.navigate(route: .settings)) }
+            }
+            HStack {
+                Text("Count: \(store.state.count)").font(.title2.monospacedDigit())
+                Spacer()
+                Button("Increment") { store.dispatch(.increment) }
+                    .buttonStyle(.borderedProminent)
+            }
+            TickerRow(store: store)
+            HStack {
+                TextField("New item", text: $draft)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(add)
+                Button("Add", action: add)
+            }
+            Text("\(store.state.itemTotal) items").font(.caption).foregroundStyle(.secondary)
+            List(store.state.items, id: \.id) { item in
+                HStack {
+                    Text(item.title)
+                    Spacer()
+                    Button(role: .destructive) {
+                        store.dispatch(.deleteItem(id: item.id))
+                    } label: {
+                        Image(systemName: "trash")
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            .listStyle(.plain)
+        }
+        .padding()
+    }
+
+    private func add() {
+        store.dispatch(.addItem(title: draft))
+        draft = ""
+    }
+}
+
+struct TickerRow: View {
+    let store: CoreStore
+
+    var body: some View {
+        HStack {
+            Text("Ticker: \(store.state.ticker.count)").monospacedDigit()
+            Spacer()
+            if store.state.ticker.running {
+                Button("Stop") { store.dispatch(.stopTicker) }
+            } else {
+                Button("Start") { store.dispatch(.startTicker(ticks: 50)) }
+            }
+        }
+    }
+}
+
+struct SettingsView: View {
+    let store: CoreStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button("Back") { store.dispatch(.navigate(route: .home)) }
+            Text("Settings").font(.largeTitle.bold())
+            LabeledContent("Runtime", value: store.info.runtimeVersion)
+            LabeledContent("Device", value: store.info.deviceId)
+            Button("Import 20 samples") { store.dispatch(.importSample(count: 20)) }
+            Spacer()
+        }
+        .padding()
+    }
+}

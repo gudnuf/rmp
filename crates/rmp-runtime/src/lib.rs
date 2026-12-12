@@ -45,6 +45,8 @@ pub use panic::{Fault, FaultOrigin};
 pub use secret::{MemorySecretStore, SecretError, SecretStore};
 #[cfg(feature = "testing")]
 pub use testing::TestCore;
+/// The tokio the runtime runs effects on, for apps that need its APIs inside `run_effect`.
+pub use tokio;
 
 /// Poison-tolerant lock: a panic while a lock was held never makes the next caller panic.
 pub(crate) fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {

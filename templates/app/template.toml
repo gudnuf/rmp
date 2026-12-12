@@ -1,0 +1,144 @@
+# The `app` template. Every file it produces and its ownership class (M1-SPEC 7.1):
+#   S scaffold (written once by `rmp new`), G generated, D derived from AppState fields.
+# B (bindings), A (artifacts), rmp.lock and the CLAUDE.md symlink are written by rmp itself.
+# `src` is relative to this directory; `out` is rendered with the same variables as the contents.
+
+[[file]]
+src = "rmp.toml.j2"
+out = "rmp.toml"
+class = "S"
+
+[[file]]
+src = "flake.nix.j2"
+out = "flake.nix"
+class = "S"
+
+[[file]]
+src = "envrc.j2"
+out = ".envrc"
+class = "S"
+
+[[file]]
+src = "gitignore.j2"
+out = ".gitignore"
+class = "G"
+
+[[file]]
+src = "AGENTS.md.j2"
+out = "AGENTS.md"
+class = "S"
+
+[[file]]
+src = "Cargo.toml.j2"
+out = "Cargo.toml"
+class = "S"
+
+[[file]]
+src = "crates/core/Cargo.toml.j2"
+out = "crates/core/Cargo.toml"
+class = "S"
+
+[[file]]
+src = "crates/core/uniffi.toml.j2"
+out = "crates/core/uniffi.toml"
+class = "G"
+
+[[file]]
+src = "crates/core/src/lib.rs.j2"
+out = "crates/core/src/lib.rs"
+class = "S"
+
+[[file]]
+src = "crates/core/src/ffi.rs.j2"
+out = "crates/core/src/ffi.rs"
+class = "D"
+
+[[file]]
+src = "crates/core/src/state.rs.j2"
+out = "crates/core/src/state.rs"
+class = "S"
+
+[[file]]
+src = "crates/core/src/action.rs.j2"
+out = "crates/core/src/action.rs"
+class = "S"
+
+[[file]]
+src = "crates/core/src/app.rs.j2"
+out = "crates/core/src/app.rs"
+class = "S"
+
+[[file]]
+src = "crates/core/src/store.rs.j2"
+out = "crates/core/src/store.rs"
+class = "S"
+
+[[file]]
+src = "crates/core/src/bin/drive.rs.j2"
+out = "crates/core/src/bin/drive.rs"
+class = "G"
+
+[[file]]
+src = "crates/core/src/bin/uniffi-bindgen.rs.j2"
+out = "crates/core/src/bin/uniffi-bindgen.rs"
+class = "G"
+
+[[file]]
+src = "crates/core/tests/flows.rs.j2"
+out = "crates/core/tests/flows.rs"
+class = "S"
+
+[[file]]
+src = "apple/project.yml.j2"
+out = "apple/project.yml"
+class = "G"
+
+[[file]]
+src = "apple/App/Sources/App.swift.j2"
+out = "apple/App/Sources/{{ pascal }}App.swift"
+class = "S"
+
+[[file]]
+src = "apple/App/Sources/RootView.swift.j2"
+out = "apple/App/Sources/RootView.swift"
+class = "S"
+
+[[file]]
+src = "apple/App/Sources/FaultView.swift.j2"
+out = "apple/App/Sources/FaultView.swift"
+class = "S"
+
+[[file]]
+src = "apple/App/Resources/Assets.xcassets/Contents.json.j2"
+out = "apple/App/Resources/Assets.xcassets/Contents.json"
+class = "S"
+
+[[file]]
+src = "apple/App/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json.j2"
+out = "apple/App/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json"
+class = "S"
+
+[[file]]
+src = "apple/App/Resources/Assets.xcassets/AccentColor.colorset/Contents.json.j2"
+out = "apple/App/Resources/Assets.xcassets/AccentColor.colorset/Contents.json"
+class = "S"
+
+[[file]]
+src = "apple/Packages/Core/Package.swift.j2"
+out = "apple/Packages/{{ swift_module }}/Package.swift"
+class = "G"
+
+[[file]]
+src = "apple/Packages/Core/CoreStore.swift.j2"
+out = "apple/Packages/{{ swift_module }}/Sources/{{ swift_module }}/CoreStore.swift"
+class = "D"
+
+[[file]]
+src = "apple/Packages/Core/ContractTests.swift.j2"
+out = "apple/Packages/{{ swift_module }}/Tests/{{ swift_module }}Tests/ContractTests.swift"
+class = "G"
+
+[[file]]
+src = "apple/Packages/Core/StoreTests.swift.j2"
+out = "apple/Packages/{{ swift_module }}/Tests/{{ swift_module }}Tests/StoreTests.swift"
+class = "S"

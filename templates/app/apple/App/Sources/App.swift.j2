@@ -1,0 +1,21 @@
+import SwiftUI
+import {{ swift_module }}
+
+@main
+struct {{ pascal }}App: App {
+    /// The store is built once, at launch. A stale core or an init failure shows a screen, not a crash.
+    private let boot: Result<CoreStore, Error> = Result {
+        try CoreStore(bundleId: Bundle.main.bundleIdentifier ?? "{{ bundle_id }}")
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            switch boot {
+            case .success(let store):
+                RootView(store: store)
+            case .failure(let error):
+                InitFailureView(message: "\(error)")
+            }
+        }
+    }
+}

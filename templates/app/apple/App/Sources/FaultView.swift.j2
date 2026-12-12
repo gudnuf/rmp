@@ -1,0 +1,38 @@
+import SwiftUI
+import {{ swift_module }}
+
+/// Shown when the Rust core faulted (a panic was caught). The process is still alive; Restart builds a
+/// new core from disk. `rmp diag` reads the same fault from last_panic.json.
+struct FaultView: View {
+    let fault: FaultInfo
+    let restart: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 48))
+                .foregroundStyle(.orange)
+            Text("Something went wrong").font(.title2.bold())
+            Text(fault.message).font(.body.monospaced()).multilineTextAlignment(.center)
+            Text(fault.location).font(.caption.monospaced()).foregroundStyle(.secondary)
+            Button("Restart", action: restart).buttonStyle(.borderedProminent)
+        }
+        .padding()
+    }
+}
+
+/// Shown when the core could not start at all (init failed, or the core is stale).
+struct InitFailureView: View {
+    let message: String
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "xmark.octagon.fill")
+                .font(.system(size: 48))
+                .foregroundStyle(.red)
+            Text("Could not start").font(.title2.bold())
+            Text(message).font(.body.monospaced()).multilineTextAlignment(.center)
+        }
+        .padding()
+    }
+}

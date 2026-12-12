@@ -1,0 +1,17 @@
+//! `AppAction`: everything native (or `rmp drive`, or `rmp run --dispatch`) can ask for.
+//! JSON form is serde's default: `"Increment"`, `{"AddItem": {"title": "milk"}}`.
+
+use crate::state::Route;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize, uniffi::Enum)]
+pub enum AppAction {
+    Increment,
+    AddItem { title: String },
+    DeleteItem { id: String },
+    Navigate { route: Route },
+    StartTicker { ticks: u32 },
+    StopTicker,
+    /// Add `count` sample items, streamed from an effect.
+    ImportSample { count: u32 },
+}

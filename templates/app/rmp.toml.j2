@@ -1,0 +1,41 @@
+# rmp app configuration. This file is yours; rmp reads it and never rewrites it.
+# Reference: https://github.com/damsac/rmp/blob/main/docs/cli.md
+schema = 1
+
+[app]
+name = "{{ name }}"
+display_name = "{{ display_name }}"
+bundle_id = "{{ bundle_id }}"
+version = "0.1.0"
+build = 1
+
+[core]
+features = []
+default_features = true
+
+[apple]
+platforms = [{% for p in platforms %}"{{ p }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+ios_deployment_target = "17.0"
+macos_deployment_target = "14.0"
+swift_version = "6.0"
+frameworks = []
+libraries = []
+# xcode = "/Applications/Xcode-26.2.0.app"
+
+[apple.info_plist]
+# NSMicrophoneUsageDescription = "Records your voice notes."
+
+[apple.entitlements]
+# "com.apple.security.device.audio-input" = true
+
+[apple.build_settings]
+# OTHER_SWIFT_FLAGS = "-DSOMETHING"
+
+[sim]
+device_type = "iPhone 17"
+
+[env]
+pass = []
+path_tools = []
+
+[kits]

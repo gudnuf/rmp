@@ -169,6 +169,14 @@ impl<A: App> EffectCx<A> {
         self.port.clock.now()
     }
 
+    /// Sleep for `d` (virtual time under `TestCore`). Returns false, early, if the effect is cancelled.
+    pub async fn sleep(&self, d: std::time::Duration) -> bool {
+        tokio::select! {
+            _ = tokio::time::sleep(d) => !self.is_cancelled(),
+            _ = self.shared.cancelled() => false,
+        }
+    }
+
     /// Run blocking or CPU-heavy work on tokio's blocking pool. A panic in `f` is a panic of this effect.
     pub async fn blocking<R: Send + 'static>(&self, f: impl FnOnce() -> R + Send + 'static) -> R {
         let shared = self.shared.clone();

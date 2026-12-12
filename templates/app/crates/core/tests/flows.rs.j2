@@ -1,0 +1,84 @@
+//! App flows, headless. `TestCore` runs the app on a paused clock; effects run only when asked.
+
+use {{ core_lib }}::action::AppAction;
+use {{ core_lib }}::app::{AppModel, Effect, Event};
+use {{ core_lib }}::state::Route;
+use rmp_runtime::TestCore;
+
+fn core() -> TestCore<AppModel> {
+    let mut t = TestCore::<AppModel>::new();
+    t.take_effects(); // the Heartbeat daemon from on_start
+    t
+}
+
+#[test]
+fn add_and_delete_persist_across_restart() {
+    let mut t = core();
+    t.dispatch(AppAction::AddItem { title: "milk".into() });
+    t.dispatch(AppAction::AddItem { title: "eggs".into() });
+    let milk = t.state().items.iter().find(|i| i.title == "milk").unwrap().id.clone();
+    t.dispatch(AppAction::DeleteItem { id: milk });
+    t.dispatch(AppAction::Increment);
+    t.restart();
+    let s = t.state();
+    assert_eq!(s.items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), vec!["eggs"]);
+    assert_eq!(s.item_total, 1);
+    assert_eq!(s.count, 1);
+}
+
+#[test]
+fn the_journal_alone_rebuilds_the_state() {
+    let mut t = core();
+    t.dispatch(AppAction::Increment).dispatch(AppAction::Increment);
+    t.dispatch(AppAction::AddItem { title: "a".into() });
+    t.dispatch(AppAction::ImportSample { count: 3 }).run_effects();
+    let first = t.state().items.last().unwrap().id.clone();
+    t.dispatch(AppAction::DeleteItem { id: first });
+    t.assert_replay_equivalent();
+}
+
+#[test]
+fn ticker_streams_then_stops() {
+    let mut t = core();
+    t.dispatch(AppAction::StartTicker { ticks: 5 });
+    assert!(matches!(t.effects(), [Effect::Ticker { ticks: 5 }]));
+    t.run_effects();
+    assert_eq!(t.state().ticker.count, 5);
+    assert!(!t.state().ticker.running);
+}
+
+#[test]
+fn cancel_the_ticker_then_a_late_tick_is_ignored() {
+    let mut t = core();
+    t.dispatch(AppAction::StartTicker { ticks: 50 });
+    t.dispatch(AppAction::StopTicker);
+    assert!(t.effects().is_empty(), "cancelling before it ran drops the effect");
+    t.event(Event::Tick); // a tick that arrives after the cancel
+    assert_eq!(t.state().ticker.count, 0);
+    assert!(!t.state().ticker.running);
+}
+
+#[test]
+fn a_burst_of_1000_events_raises_rev_by_at_most_3() {
+    let mut t = core();
+    t.dispatch(AppAction::ImportSample { count: 1000 });
+    let before = t.rev();
+    t.run_effects();
+    assert_eq!(t.state().item_total, 1000);
+    assert!(t.rev() - before <= 3, "rev rose by {}", t.rev() - before);
+}
+
+#[test]
+fn state_stays_within_budget() {
+    let mut t = core();
+    t.dispatch(AppAction::ImportSample { count: 500 }).run_effects();
+    assert_eq!(t.state().items.len(), {{ core_lib }}::app::PAGE, "items is windowed");
+    t.assert_state_budget(64 * 1024);
+}
+
+#[test]
+fn navigation_lives_in_state() {
+    let mut t = core();
+    t.dispatch(AppAction::Navigate { route: Route::Settings });
+    assert_eq!(t.state().route, Route::Settings);
+}

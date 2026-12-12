@@ -1,0 +1,65 @@
+# {{ display_name }}
+
+{{ display_name }} is an rmp app: a Rust core (all logic) rendered by a thin SwiftUI shell on iOS and macOS.
+
+## Layout (ownership: S yours · G generated · D derived from AppState · B bindings · A artifact)
+
+| Path | Class |
+|---|---|
+| `rmp.toml` (config), `Cargo.toml`, `flake.nix`, `AGENTS.md` | S |
+| `crates/core/src/{state,action,app,store}.rs`, `crates/core/tests/` | S |
+| `crates/core/src/ffi.rs` | D |
+| `crates/core/src/bin/*`, `crates/core/uniffi.toml`, `apple/project.yml`, `.gitignore`, `rmp.lock` | G |
+| `apple/App/Sources/*.swift`, `apple/App/Resources/` | S |
+| `apple/Packages/{{ swift_module }}/Sources/{{ swift_module }}/CoreStore.swift` | D |
+| `apple/Packages/{{ swift_module }}/Sources/{{ swift_module }}/{{ swift_module }}.swift`, `Contract.swift` | B |
+| `apple/Packages/{{ swift_module }}/Package.swift`, `Tests/…/ContractTests.swift` | G |
+| `target/`, `.rmp/`, `apple/*.xcodeproj`, `Artifacts/`, `App/Info.plist` | A |
+
+Never edit G, D or B files: `rmp gen` / `rmp bindings` rewrite them. `rmp check` fails if they drift.
+
+## The rule
+
+All logic is in Rust. Views only render `store.state.<field>` and call `store.dispatch(<action>)`.
+
+## The loop
+
+1. Edit `crates/core` (state, actions, app logic).
+2. `rmp check` (fmt, clippy, tests, drift) — fast, no Xcode.
+3. `rmp drive` — run the core headless: `printf '"Increment"\n' | rmp drive`.
+4. `rmp run ios --dispatch '"Increment"'` — builds, launches, acts, and returns the app's state as JSON.
+5. `rmp shot ios` — a PNG of the screen.
+
+Done means `rmp check --full` exits 0 (it also compiles both app targets).
+
+## Recipes
+
+- **State field:** add it to `AppState` in `state.rs`, fill it in `view()` in `app.rs`, read it in Swift as
+  `store.state.newField`. Generated files follow on the next rmp command.
+- **Action:** add a variant to `AppAction` in `action.rs`, handle it in `on_action`. Swift calls
+  `store.dispatch(.newAction(...))`.
+- **Effect:** add a variant to `Effect`, start it with `cx.effect(..)` in a handler, run it in `run_effect`,
+  send results back with `cx.send(Event::..)`, handle them in `on_event`.
+- **Mutation:** add a variant to `Mutation` in `app.rs`, handle it in `Store::apply` (same transaction as the
+  journal row), call `self.commit(Mutation::.., cx)` from a handler.
+
+## Rules that keep it fast and correct
+
+- State shape: each top-level `AppState` field crosses to Swift on its own when it changes. Keep fast-changing
+  data in its own small field; window long lists in Rust (a page plus a total).
+- Durable data changes only through `self.commit(..)`. SQL writes live only in `store.rs` (`rmp check` enforces).
+- Long-lived work is `cx.daemon(..)`; blocking or CPU-heavy work inside an effect is `cx.blocking(..)`.
+- Info.plist keys, entitlements, frameworks, libraries, build settings: `rmp.toml [apple.*]`, then `rmp gen`.
+- One UniFFI crate per app binary: helper crates are plain Rust dependencies of `crates/core`.
+
+## The JSON contract
+
+Every rmp command prints exactly one JSON object on stdout when piped (or with `RMP_OUTPUT=json`).
+`ok` is true or false. On failure read `error.code` (stable), `error.hint` (the next command to run),
+`error.choices` (when something was ambiguous), and `error.log` (the full tool output).
+
+## Never
+
+- Never run `xcodebuild`, `cargo build --target …`, or `nix develop` by hand: rmp sets up the environment.
+- Never press Run in Xcode after changing Rust: Xcode does not rebuild the core; `rmp run` does.
+- Never edit generated (G), derived (D) or bindings (B) files.

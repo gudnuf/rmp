@@ -1,0 +1,55 @@
+// App flows through the Swift store. This file is yours: extend it as the app grows.
+
+import Observation
+import XCTest
+@testable import {{ swift_module }}
+
+final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var raised = false
+    var value: Bool { lock.lock(); defer { lock.unlock() }; return raised }
+    func raise() { lock.lock(); raised = true; lock.unlock() }
+}
+
+@MainActor
+final class StoreTests: XCTestCase {
+    private func store() throws -> CoreStore {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rmp-store-\(UUID().uuidString)")
+        return try CoreStore(config: CoreConfig(dataDir: dir.path, cacheDir: dir.appendingPathComponent("cache").path, launchArgs: []))
+    }
+
+    private func waitFor(_ what: String, _ cond: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(5)
+        while !cond() {
+            if Date() > deadline { XCTFail("timed out waiting for \(what)"); return }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
+    func testDispatchRaisesRev() async throws {
+        let store = try store()
+        let rev = store.rev
+        store.dispatch(.increment)
+        try await waitFor("count == 1") { store.state.count == 1 }
+        XCTAssertGreaterThan(store.rev, rev)
+    }
+
+    func testAChangeToOneFieldDoesNotInvalidateAReaderOfAnother() async throws {
+        let store = try store()
+        let countChanged = Flag()
+        let itemsChanged = Flag()
+        withObservationTracking { _ = store.state.count } onChange: { countChanged.raise() }
+        withObservationTracking { _ = store.state.items } onChange: { itemsChanged.raise() }
+        store.dispatch(.increment)
+        try await waitFor("count == 1") { store.state.count == 1 }
+        XCTAssertTrue(countChanged.value)
+        XCTAssertFalse(itemsChanged.value, "items readers were invalidated by a count change")
+    }
+
+    func testItemsRoundTrip() async throws {
+        let store = try store()
+        store.dispatch(.addItem(title: "milk"))
+        try await waitFor("one item") { store.state.itemTotal == 1 }
+        XCTAssertEqual(store.state.items.first?.title, "milk")
+    }
+}

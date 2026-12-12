@@ -1,0 +1,32 @@
+[package]
+name = "{{ core_pkg }}"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "{{ core_lib }}"
+crate-type = ["lib"]
+
+[[bin]]
+name = "drive"
+path = "src/bin/drive.rs"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+rmp-runtime.workspace = true
+uniffi.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+[dev-dependencies]
+rmp-runtime = { workspace = true, features = ["testing"] }
