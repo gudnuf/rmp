@@ -1,0 +1,9 @@
+[package]
+name = "links-security"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Acceptance fixture: a dependency that links the Security framework (M1-SPEC test 29)."
+
+[lib]
+path = "src/lib.rs"

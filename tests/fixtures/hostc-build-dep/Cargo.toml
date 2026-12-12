@@ -1,0 +1,12 @@
+[package]
+name = "hostc-build-dep"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Acceptance fixture: a build script that compiles C for the host (M1-SPEC 10.2, test 29)."
+
+[lib]
+path = "src/lib.rs"
+
+[build-dependencies]
+cc = "1"

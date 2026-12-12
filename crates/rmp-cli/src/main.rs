@@ -110,6 +110,7 @@ fn dispatch(ctx: &Ctx, cmd: Command) -> Result<Value> {
             let mut p = ctx.project()?;
             cmd::drive::command(&mut p, ctx, a)
         }
+        Command::Doctor { platform } => cmd::doctor::command(ctx, platform.as_deref()),
         Command::Check(a) => {
             let mut p = ctx.project()?;
             cmd::check::command(&mut p, ctx, a)

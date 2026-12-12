@@ -1,6 +1,7 @@
 pub mod bindings;
 pub mod build;
 pub mod check;
+pub mod doctor;
 pub mod drive;
 pub mod generate;
 pub mod new;

@@ -1,8 +1,10 @@
 //! App flows, headless. `TestCore` runs the app on a paused clock; effects run only when asked.
 
 use rmp_runtime::TestCore;
+
+// The app's own crate, in its own import group (rustfmt sorts within a group, and the crate name varies).
 use {{ core_lib }}::action::AppAction;
-use {{ core_lib }}::app::{AppModel, Effect, Event};
+use {{ core_lib }}::app::{AppModel, Effect, Event, PAGE};
 use {{ core_lib }}::state::Route;
 
 fn core() -> TestCore<AppModel> {
@@ -92,11 +94,7 @@ fn state_stays_within_budget() {
     let mut t = core();
     t.dispatch(AppAction::ImportSample { count: 500 })
         .run_effects();
-    assert_eq!(
-        t.state().items.len(),
-        {{ core_lib }}::app::PAGE,
-        "items is windowed"
-    );
+    assert_eq!(t.state().items.len(), PAGE, "items is windowed");
     t.assert_state_budget(64 * 1024);
 }
 

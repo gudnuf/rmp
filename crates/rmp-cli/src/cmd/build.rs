@@ -356,7 +356,7 @@ pub fn build(p: &mut Project, ctx: &Ctx, o: &Options) -> Result<Built> {
             .arg(proj.as_os_str())
             .args(["-scheme", &p.names.pascal, "-configuration", config, "-destination", &dest, "-derivedDataPath"])
             .arg(dd.as_os_str())
-            .args(["ONLY_ACTIVE_ARCH=YES", "COMPILER_INDEX_STORE_ENABLE=NO", "build"])
+            .args(["ARCHS=arm64", "ONLY_ACTIVE_ARCH=YES", "COMPILER_INDEX_STORE_ENABLE=NO", "build"])
             .cwd(&apple)
             .timeout(Duration::from_secs(1800)),
         true,
@@ -369,9 +369,10 @@ pub fn build(p: &mut Project, ctx: &Ctx, o: &Options) -> Result<Built> {
         let diags = swift_diagnostics(&text, &p.root, &is_gen);
         let link_fail = text.contains("Undefined symbols") || text.contains("framework not found") || text.contains("library not found");
         let excerpt: Vec<String> = text.lines().filter(|l| l.contains("error:") || l.contains("Undefined symbols")).take(40).map(str::to_owned).collect();
-        let msg = match diags.first() {
-            Some(d) => format!("xcodebuild failed: {}:{}: {}", d.file, d.line, d.message),
-            None => "xcodebuild failed".to_owned(),
+        let msg = match (diags.first(), excerpt.iter().find(|l| l.contains("error:"))) {
+            (Some(d), _) => format!("xcodebuild failed: {}:{}: {}", d.file, d.line, d.message),
+            (None, Some(l)) => format!("xcodebuild failed: {}", l.trim()),
+            (None, None) => "xcodebuild failed".to_owned(),
         };
         let mut e = CliError::new("E_XCODEBUILD_FAILED", msg).log(p.log_shown()).excerpt(excerpt);
         if link_fail {
