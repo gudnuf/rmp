@@ -32,7 +32,11 @@ fn check_envelope(v: &Value, origin: &str) {
     let file = repo().join("schemas").join(format!("{command}.json"));
     if v.get("result").is_some_and(|r| !r.is_null()) && file.is_file() {
         let errs = errors(&schema(&format!("{command}.json")), &v["result"]);
-        assert!(errs.is_empty(), "{origin}: {command} result: {errs:?}\n{}", v["result"]);
+        assert!(
+            errs.is_empty(),
+            "{origin}: {command} result: {errs:?}\n{}",
+            v["result"]
+        );
     }
 }
 
@@ -45,7 +49,11 @@ fn rmp(args: &[&str], cwd: &Path) -> Value {
         .output()
         .unwrap();
     let text = String::from_utf8(out.stdout).unwrap();
-    assert_eq!(text.lines().count(), 1, "stdout must be one JSON line: {text}");
+    assert_eq!(
+        text.lines().count(),
+        1,
+        "stdout must be one JSON line: {text}"
+    );
     serde_json::from_str(&text).unwrap()
 }
 
@@ -55,7 +63,14 @@ fn live_outputs_match_their_schemas() {
     let d = dir.path();
     for args in [
         vec!["version"],
-        vec!["new", "my-app", "--bundle-id", "dev.example.myapp", "--no-bootstrap", "--no-git"],
+        vec![
+            "new",
+            "my-app",
+            "--bundle-id",
+            "dev.example.myapp",
+            "--no-bootstrap",
+            "--no-git",
+        ],
         vec!["bogus-command"],
         vec!["release", "ios"],
         vec!["gen", "--cwd", "nowhere"],
