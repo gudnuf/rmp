@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/damsac/rmp/schemas/envelope.json",
+  "$id": "https://github.com/gudnuf/rmp/schemas/envelope.json",
   "title": "rmp output envelope (stdout, one JSON object)",
   "type": "object",
   "required": [

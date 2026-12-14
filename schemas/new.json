@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/damsac/rmp/schemas/new.json",
+  "$id": "https://github.com/gudnuf/rmp/schemas/new.json",
   "title": "rmp new result",
   "type": "object",
   "required": [

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/damsac/rmp/schemas/devices.json",
+  "$id": "https://github.com/gudnuf/rmp/schemas/devices.json",
   "title": "rmp devices result",
   "type": "object",
   "oneOf": [

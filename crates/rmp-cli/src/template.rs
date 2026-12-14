@@ -48,7 +48,7 @@ pub enum Source {
     Checkout(std::path::PathBuf),
 }
 
-pub const REPO: &str = "https://github.com/damsac/rmp";
+pub const REPO: &str = "https://github.com/gudnuf/rmp";
 
 impl Source {
     pub fn cargo_dep(&self) -> String {
@@ -67,8 +67,8 @@ impl Source {
     /// (including uncommitted edits) and never `target/`; a plain directory falls back to `path:`.
     pub fn flake_url(&self) -> String {
         match self {
-            Source::Tag(t) => format!("github:damsac/rmp/{t}"),
-            Source::Rev(r) => format!("github:damsac/rmp/{r}"),
+            Source::Tag(t) => format!("github:gudnuf/rmp/{t}"),
+            Source::Rev(r) => format!("github:gudnuf/rmp/{r}"),
             Source::Checkout(p) if p.join(".git").exists() => format!("git+file://{}", p.display()),
             Source::Checkout(p) => format!("path:{}", p.display()),
         }

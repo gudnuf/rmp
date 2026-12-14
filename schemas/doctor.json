@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/damsac/rmp/schemas/doctor.json",
+  "$id": "https://github.com/gudnuf/rmp/schemas/doctor.json",
   "title": "rmp doctor result",
   "type": "object",
   "required": [

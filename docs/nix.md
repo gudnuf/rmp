@@ -20,7 +20,7 @@ Nix is required. Agents do not run `direnv` or `nix develop`; rmp loads the devs
 
 ```nix
 {
-  inputs = { rmp.url = "github:damsac/rmp/v0.1.0"; nixpkgs.follows = "rmp/nixpkgs"; flake-utils.follows = "rmp/flake-utils"; };
+  inputs = { rmp.url = "github:gudnuf/rmp/v0.1.0"; nixpkgs.follows = "rmp/nixpkgs"; flake-utils.follows = "rmp/flake-utils"; };
   outputs = { self, nixpkgs, flake-utils, rmp }:
     flake-utils.lib.eachDefaultSystem (system: {
       devShells.default = rmp.lib.mkAppShell {

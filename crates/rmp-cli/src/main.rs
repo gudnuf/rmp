@@ -85,7 +85,7 @@ fn main() -> ExitCode {
             .or_else(|| p.downcast_ref::<String>().cloned())
             .unwrap_or_default();
         Err(CliError::new("E_INTERNAL", format!("rmp panicked: {m}"))
-            .hint("please report this at https://github.com/damsac/rmp/issues"))
+            .hint("please report this at https://github.com/gudnuf/rmp/issues"))
     });
     match outcome {
         Ok(result) => {

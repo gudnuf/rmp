@@ -410,7 +410,7 @@ mod tests {
         ] {
             assert!(!valid_name(bad), "{bad}");
         }
-        assert!(valid_bundle_id("com.damsac.demo"));
+        assert!(valid_bundle_id("dev.example.demo"));
         assert!(!valid_bundle_id("demo"));
         assert!(!valid_bundle_id("com..x"));
     }

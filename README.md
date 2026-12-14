@@ -25,13 +25,11 @@ targets; `drive`, `check`, `gen` and `bindings` also work on Linux.
 
 ## Origins
 
-- **Upstream:** [damsac/rmp](https://github.com/damsac/rmp). This repository continues it. The original
-  template (iOS + Android, scripts and docs) is preserved as the tag `v1-template` and the branch `legacy`.
-  `v2` is a rewrite.
-- **Based on:** the `rmp` CLI in [sledtools/pika](https://github.com/sledtools/pika) (`crates/rmp-cli`,
-  MIT, © 2026 Justin Moon). v2 follows its approach: a Rust core with native shells over UniFFI, and a CLI
-  that owns the build. It was written fresh against a new spec, and no pika code is copied. If any is
-  copied later, `NOTICE` will carry pika's MIT notice.
+- **Upstream:** the `rmp` CLI in [sledtools/pika](https://github.com/sledtools/pika) (`crates/rmp-cli`, MIT,
+  © 2026 Justin Moon). This project was mapped from it: a Rust core with native shells over UniFFI, and a CLI
+  that owns the build. Pika's license is reproduced in [NOTICE](NOTICE).
+- **History:** the first version (an iOS + Android template with scripts and docs) is kept as the tag
+  `v1-template` and the branch `legacy`. `v2` is a rewrite against a new spec.
 
 ## License
 
