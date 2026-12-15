@@ -122,16 +122,17 @@ pub fn load(root: &Path, pass: &[String], path_tools: &[String], log: &Log) -> R
             // Only the newest key is kept.
             if let Ok(rd) = std::fs::read_dir(&cache_dir) {
                 for e in rd.flatten() {
-                    let _ = std::fs::remove_file(e.path());
+                    // Finished cache files only; another rmp may be mid-write on a temporary file.
+                    if e.path().extension().is_some_and(|x| x == "json") {
+                        let _ = std::fs::remove_file(e.path());
+                    }
                 }
             }
-            let _ = std::fs::write(&cache, serde_json::to_vec(&vars).unwrap_or_default());
+            let bytes = serde_json::to_vec(&vars).unwrap_or_default();
+            write_atomic(&cache, &bytes);
             crate::output::step("devenv", "nix print-dev-env", "ok", Some(started));
             // flake.lock may have just been written; re-key so the next run hits the cache.
-            let _ = std::fs::write(
-                cache_dir.join(format!("{}.json", key(root))),
-                serde_json::to_vec(&vars).unwrap_or_default(),
-            );
+            write_atomic(&cache_dir.join(format!("{}.json", key(root))), &bytes);
             (vars, "loaded")
         }
     };
@@ -259,4 +260,12 @@ pub fn need<'a>(tool: &'a Option<PathBuf>, name: &str, search: &str) -> Result<&
             search.split(':').take(12).collect::<Vec<_>>().join(":"),
         )
     })
+}
+
+/// Write via a temporary file and a rename, so a concurrent reader never sees a partial cache file.
+fn write_atomic(path: &Path, bytes: &[u8]) {
+    let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
+    if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, path).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
 }

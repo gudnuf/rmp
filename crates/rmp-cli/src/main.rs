@@ -36,21 +36,20 @@ fn main() -> ExitCode {
         Ok(c) => c,
         Err(e) => {
             use clap::error::ErrorKind;
+            let json = output::json_mode(
+                raw.iter().any(|a| a == "--json"),
+                raw.iter().any(|a| a == "--human"),
+            );
             if matches!(
                 e.kind(),
                 ErrorKind::DisplayHelp
                     | ErrorKind::DisplayVersion
                     | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
-            ) && !(e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
-                && output::json_mode(false, false))
+            ) && !(e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand && json)
             {
                 let _ = e.print();
                 return ExitCode::SUCCESS;
             }
-            let json = output::json_mode(
-                raw.iter().any(|a| a == "--json"),
-                raw.iter().any(|a| a == "--human"),
-            );
             let msg = e.render().to_string();
             let first = msg
                 .lines()
@@ -99,7 +98,7 @@ fn main() -> ExitCode {
     }
 }
 
-const LOCK_WAIT: Duration = Duration::from_secs(600);
+pub(crate) const LOCK_WAIT: Duration = Duration::from_secs(600);
 
 fn dispatch(ctx: &Ctx, cmd: Command) -> Result<Value> {
     if let Some(m) = cmd.reserved() {

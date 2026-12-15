@@ -13,6 +13,9 @@ use std::time::{Duration, Instant, SystemTime};
 
 unsafe extern "C" {
     fn kill(pid: i32, sig: i32) -> i32;
+}
+#[cfg(target_os = "macos")]
+unsafe extern "C" {
     fn proc_pidpath(pid: i32, buf: *mut u8, size: u32) -> i32;
 }
 const SIGTERM: i32 = 15;
@@ -22,6 +25,12 @@ pub fn alive(pid: i64) -> bool {
     pid > 0 && unsafe { kill(pid as i32, 0) } == 0
 }
 
+#[cfg(not(target_os = "macos"))]
+fn pid_path(pid: i64) -> Option<PathBuf> {
+    std::fs::read_link(format!("/proc/{pid}/exe")).ok()
+}
+
+#[cfg(target_os = "macos")]
 fn pid_path(pid: i64) -> Option<PathBuf> {
     let mut buf = vec![0u8; 4096];
     let n = unsafe { proc_pidpath(pid as i32, buf.as_mut_ptr(), buf.len() as u32) };
@@ -432,6 +441,16 @@ fn stop_macos(p: &Project, data: &Path, app: &Path) -> (bool, Option<i64>) {
     if pid_path(pid).map(|x| canon(&x)) != Some(canon(&exe)) {
         return (false, Some(pid));
     }
+    // Guard against pid reuse (spec 8.9): the recorded app started before it wrote ready.json; a process
+    // that started after the file was written is someone else's, even with the same executable.
+    let written = std::fs::metadata(sidecar(data).join("ready.json"))
+        .and_then(|m| m.modified())
+        .ok();
+    if let (Some(written), Some(started)) = (written, process_started(p, pid))
+        && started > written + Duration::from_secs(2)
+    {
+        return (false, Some(pid));
+    }
     unsafe { kill(pid as i32, SIGTERM) };
     let t = Instant::now();
     while alive(pid) && t.elapsed() < Duration::from_secs(3) {
@@ -441,6 +460,33 @@ fn stop_macos(p: &Project, data: &Path, app: &Path) -> (bool, Option<i64>) {
         unsafe { kill(pid as i32, SIGKILL) };
     }
     (true, Some(pid))
+}
+
+/// When `pid` started, from `ps -o etime=` (elapsed `[[dd-]hh:]mm:ss`). None if ps can't say.
+fn process_started(p: &Project, pid: i64) -> Option<SystemTime> {
+    let out = run(
+        &Cmd::new("/bin/ps", Env::Exact(p.base_env()))
+            .args(["-o", "etime=", "-p"])
+            .arg(pid.to_string())
+            .timeout(Duration::from_secs(5)),
+        true,
+        &p.log,
+    )
+    .ok()?;
+    let secs = parse_etime(out.stdout_str().trim())?;
+    SystemTime::now().checked_sub(Duration::from_secs(secs))
+}
+
+fn parse_etime(s: &str) -> Option<u64> {
+    let (days, rest) = match s.split_once('-') {
+        Some((d, r)) => (d.parse::<u64>().ok()?, r),
+        None => (0, s),
+    };
+    let mut secs = 0u64;
+    for part in rest.split(':') {
+        secs = secs * 60 + part.parse::<u64>().ok()?;
+    }
+    Some(days * 86_400 + secs)
 }
 
 pub fn stop_cmd(p: &mut Project, ctx: &Ctx, platform: &str, device: Option<&str>) -> Result<Value> {
@@ -623,4 +669,15 @@ pub fn devices_cmd(ctx: &Ctx, delete_project_sim: bool) -> Result<Value> {
     }
     let list: Vec<&Device> = all.iter().filter(|d| d.available).collect();
     Ok(json!({"devices": list, "project": project.map(|d| d.udid)}))
+}
+
+#[cfg(test)]
+mod etime_tests {
+    #[test]
+    fn parses_ps_elapsed_time() {
+        assert_eq!(super::parse_etime("00:07"), Some(7));
+        assert_eq!(super::parse_etime("01:02:03"), Some(3723));
+        assert_eq!(super::parse_etime("2-00:00:01"), Some(172_801));
+        assert_eq!(super::parse_etime(""), None);
+    }
 }

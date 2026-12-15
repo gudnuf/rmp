@@ -28,7 +28,9 @@ pub(crate) enum Outcome {
 
 pub(crate) enum Msg<A: App> {
     Action(A::Action),
-    Event(Option<EffectId>, A::Event),
+    /// An event and the effect that sent it. The effect's own state travels with the event, so a cancel
+    /// is honoured even after the effect has finished and left the registry.
+    Event(Option<std::sync::Arc<EffectShared>>, A::Event),
     EffectDone(EffectId, Outcome),
     /// A panic caught on a caller thread (`ingest`); the actor runs the fault procedure.
     Fault(Fault),
@@ -111,6 +113,9 @@ pub struct EffectSummary {
 #[derive(Default)]
 pub(crate) struct Registry {
     map: Mutex<BTreeMap<EffectId, Entry>>,
+    /// Finished effects whose `EffectCx` is still held somewhere (a clone moved to a thread), so a later
+    /// `cancel` still silences them. Pruned as the clones drop.
+    finished: Mutex<BTreeMap<EffectId, std::sync::Weak<EffectShared>>>,
 }
 
 impl Registry {
@@ -119,14 +124,14 @@ impl Registry {
     }
 
     pub(crate) fn remove(&self, id: EffectId) -> Option<Entry> {
-        crate::lock(&self.map).remove(&id)
-    }
-
-    pub(crate) fn is_cancelled(&self, id: EffectId) -> bool {
-        crate::lock(&self.map)
-            .get(&id)
-            .map(|e| e.shared.is_cancelled())
-            .unwrap_or(false)
+        let e = crate::lock(&self.map).remove(&id)?;
+        let mut fin = crate::lock(&self.finished);
+        fin.retain(|_, w| w.strong_count() > 0);
+        // The registry's own Arc is in `e`; more than one strong ref means a sender is still alive.
+        if Arc::strong_count(&e.shared) > 1 {
+            fin.insert(id, Arc::downgrade(&e.shared));
+        }
+        Some(e)
     }
 
     /// Cancel at once; returns the task's abort handle (for the grace timer) and the effect's name.
@@ -135,7 +140,17 @@ impl Registry {
         id: EffectId,
     ) -> Option<(Option<tokio::task::AbortHandle>, String)> {
         let map = crate::lock(&self.map);
-        let e = map.get(&id)?;
+        let Some(e) = map.get(&id) else {
+            // Already finished: silence any sender that outlived it; nothing left to abort.
+            if let Some(s) = crate::lock(&self.finished)
+                .get(&id)
+                .and_then(|w| w.upgrade())
+                && !s.is_cancelled()
+            {
+                s.cancel();
+            }
+            return None;
+        };
         if e.shared.is_cancelled() {
             return None;
         }
@@ -156,6 +171,7 @@ impl Registry {
 
     pub(crate) fn clear(&self) {
         crate::lock(&self.map).clear();
+        crate::lock(&self.finished).clear();
     }
 
     /// Foreground effects that are still running and not cancelled. "Idle" needs this to be zero.

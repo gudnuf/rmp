@@ -207,10 +207,17 @@ pub fn command(ctx: &Ctx, a: NewArgs) -> Result<Value> {
             failure = Some(e);
         }
     }
-    let git_ok = !a.no_git;
+    let mut git_ok = !a.no_git;
     if git_ok {
-        git(&dir, &["add", "-A"], &ctx.log_for(Some(&dir)))?;
-        commit(&dir, &ctx.log_for(Some(&dir)))?;
+        let log = ctx.log_for(Some(&dir));
+        let committed = git(&dir, &["add", "-A"], &log).and_then(|_| commit(&dir, &log));
+        if let Err(ge) = committed {
+            // A bootstrap failure is the error to report; a git failure after it must not hide it.
+            if failure.is_none() {
+                return Err(ge);
+            }
+            git_ok = false;
+        }
     }
     let rel = pathdiff(&dir, &base);
     let result = json!({

@@ -63,6 +63,8 @@ pub(crate) struct Captured {
     pub location: String,
     pub thread: String,
     pub backtrace: String,
+    /// The panic happened inside `App::apply` (reported as `FaultOrigin::Apply`).
+    pub in_apply: bool,
 }
 
 impl Captured {
@@ -78,7 +80,11 @@ impl Captured {
             message: self.message,
             location: self.location,
             thread: self.thread,
-            origin,
+            origin: if self.in_apply {
+                FaultOrigin::Apply
+            } else {
+                origin
+            },
             rev,
             backtrace: self.backtrace,
             ts,
@@ -92,6 +98,7 @@ impl Captured {
             location: String::new(),
             thread: thread_name(),
             backtrace: String::new(),
+            in_apply: in_apply(),
         }
     }
 }
@@ -99,6 +106,31 @@ impl Captured {
 thread_local! {
     /// `Some(slot)` while a catch site is running on this thread.
     static GUARD: RefCell<Option<Option<Captured>>> = const { RefCell::new(None) };
+}
+
+thread_local! {
+    /// Depth of `App::apply` calls running on this thread.
+    static APPLYING: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+fn in_apply() -> bool {
+    APPLYING.try_with(|d| d.get() > 0).unwrap_or(false)
+}
+
+/// Marks this thread as inside `App::apply` until dropped (also when unwinding).
+pub(crate) struct ApplyScope;
+
+impl ApplyScope {
+    pub(crate) fn enter() -> Self {
+        APPLYING.with(|d| d.set(d.get() + 1));
+        ApplyScope
+    }
+}
+
+impl Drop for ApplyScope {
+    fn drop(&mut self) {
+        let _ = APPLYING.try_with(|d| d.set(d.get().saturating_sub(1)));
+    }
 }
 
 static INSTALL: Once = Once::new();
@@ -119,6 +151,7 @@ pub(crate) fn install_hook() {
                     .unwrap_or_default(),
                 thread: thread_name(),
                 backtrace: std::backtrace::Backtrace::force_capture().to_string(),
+                in_apply: in_apply(),
             };
             let guarded = GUARD
                 .try_with(|g| {

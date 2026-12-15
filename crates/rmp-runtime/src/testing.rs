@@ -100,6 +100,20 @@ impl<A: App> TestCore<A> {
 
     /// init + on_start on the current dirs (first start and every restart).
     fn boot(&mut self) {
+        // Like `Core::start`: `rmp-dispatch=<json>` launch args run after `on_start`.
+        for raw in self.boot_inner() {
+            match serde_json::from_str::<A::Action>(&raw) {
+                Ok(a) => {
+                    self.dispatch(a);
+                }
+                Err(e) => self
+                    .cx
+                    .ring_push(RingKind::Warn, format!("rmp-dispatch skipped: {e}")),
+            }
+        }
+    }
+
+    fn boot_inner(&mut self) -> Vec<String> {
         let _g = self.rt.enter();
         let (app_args, rt_args) = launch::parse(&self.args);
         let mut ids = self.cx.ids.clone();
@@ -137,6 +151,7 @@ impl<A: App> TestCore<A> {
         self.app.as_mut().unwrap().on_start(&mut self.cx);
         self.after_handler();
         self.flush();
+        rt_args.dispatch
     }
 
     fn app_mut(&mut self) -> &mut A {
@@ -358,12 +373,11 @@ impl<A: App> TestCore<A> {
                 let TestCore { app, cx, .. } = self;
                 app.as_mut().expect("app").on_action(a, cx);
             }
-            Msg::Event(from, e) => {
-                if let Some(id) = from
-                    && self.registry.is_cancelled(id)
-                {
+            Msg::Event(sender, e) => {
+                if sender.as_ref().is_some_and(|s| s.is_cancelled()) {
                     return;
                 }
+                let from = sender.map(|s| s.id);
                 let TestCore { app, cx, .. } = self;
                 app.as_mut().expect("app").on_event(e, from, cx);
             }

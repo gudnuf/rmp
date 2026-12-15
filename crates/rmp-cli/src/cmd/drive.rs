@@ -10,8 +10,7 @@ use std::io::Read;
 use std::time::{Duration, Instant};
 
 pub fn command(p: &mut Project, ctx: &Ctx, a: DriveArgs) -> Result<Value> {
-    super::generate::run(&p.root, &p.cfg, &p.names, false, false)?;
-    let env = super::bindings::prepare(p, ctx)?;
+    // Read the script before taking the project lock, so waiting on stdin never blocks a build.
     let script = match &a.script {
         Some(f) => std::fs::read(f)
             .map_err(|e| CliError::new("E_USAGE", format!("--script {}: {e}", f.display())))?,
@@ -23,9 +22,16 @@ pub fn command(p: &mut Project, ctx: &Ctx, a: DriveArgs) -> Result<Value> {
             b
         }
     };
-    let t = Instant::now();
-    let exe = crate::cargo::build_bin(p, &env, "drive", false)?;
-    step("drive", "cargo build --bin drive", "ok", Some(t));
+    // Regenerating derived files and building take `.rmp/lock` (spec 8.1); running the driver does not.
+    let (env, exe) = {
+        let _l = crate::lock::acquire(&p.root, "drive", crate::LOCK_WAIT)?;
+        super::generate::run(&p.root, &p.cfg, &p.names, false, false)?;
+        let env = super::bindings::prepare(p, ctx)?;
+        let t = Instant::now();
+        let exe = crate::cargo::build_bin(p, &env, "drive", false)?;
+        step("drive", "cargo build --bin drive", "ok", Some(t));
+        (env, exe)
+    };
 
     let tmp = tempfile::Builder::new()
         .prefix("rmp-drive")

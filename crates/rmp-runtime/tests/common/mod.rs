@@ -20,15 +20,27 @@ pub struct State {
 pub enum Action {
     Inc,
     Same,
-    Add { title: String },
-    Ticker { n: u32, every_ms: u64 },
+    Add {
+        title: String,
+    },
+    Ticker {
+        n: u32,
+        every_ms: u64,
+    },
     StopTicker,
-    Burst { n: u32 },
+    Burst {
+        n: u32,
+    },
     Forever,
     PanicHere,
     PanicEffect,
     SlowCancel,
     Blocking,
+    /// Commits a mutation whose `apply` panics.
+    PanicApply,
+    /// Starts an effect that hands a clone of its `EffectCx` to a thread, then finishes; the thread sends
+    /// `Event::Tick` 300 ms later.
+    LateSender,
 }
 
 #[derive(Debug)]
@@ -47,12 +59,14 @@ pub enum Effect {
     Panic,
     IgnoreCancel,
     Blocking,
+    LateSender,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Mutation {
     CountSet { value: i64 },
     ItemAdded { title: String },
+    Poison,
 }
 
 pub struct Model {
@@ -141,6 +155,12 @@ impl App for Model {
             Action::Blocking => {
                 cx.effect(Effect::Blocking);
             }
+            Action::PanicApply => {
+                let _ = self.commit(Mutation::Poison, cx);
+            }
+            Action::LateSender => {
+                self.ticker = Some(cx.effect(Effect::LateSender));
+            }
         }
     }
 
@@ -158,6 +178,9 @@ impl App for Model {
     }
 
     fn apply(&mut self, op: &Op<Mutation>) -> Result<(), ApplyError> {
+        if matches!(op.mutation, Mutation::Poison) {
+            panic!("apply exploded");
+        }
         if self.applied.contains(&op.id.to_string()) {
             return Ok(());
         }
@@ -179,6 +202,12 @@ impl App for Model {
             ticks: self.ticks,
             items: self.items.clone(),
             note: self.note.clone(),
+        }
+    }
+
+    fn ingest(_services: &(), _stream: u32, bytes: &[u8]) {
+        if bytes == b"boom" {
+            panic!("ingest exploded");
         }
     }
 
@@ -206,6 +235,13 @@ impl App for Model {
                 cx.send(Event::Beat);
             },
             Effect::Panic => panic!("effect exploded"),
+            Effect::LateSender => {
+                let late = cx.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(300));
+                    late.send(Event::Tick);
+                });
+            }
             Effect::IgnoreCancel => {
                 // Ignores cancel; must be aborted after the grace period.
                 loop {
@@ -239,6 +275,7 @@ impl Model {
         match &op.mutation {
             Mutation::CountSet { value } => self.count = *value,
             Mutation::ItemAdded { title } => self.items.push(title.clone()),
+            Mutation::Poison => {}
         }
     }
 }

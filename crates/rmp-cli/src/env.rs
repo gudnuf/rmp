@@ -163,6 +163,11 @@ pub fn base(i: &EnvInputs) -> EnvMap {
     env.insert("PATH".into(), path);
     if let Some(dd) = i.developer_dir {
         env.insert("DEVELOPER_DIR".into(), dd.display().to_string());
+    }
+    // Xcode's libclang, unless the project passes its own LIBCLANG_PATH through (spec 10.1).
+    if let Some(dd) = i.developer_dir
+        && !pass_matches(i.pass, "LIBCLANG_PATH")
+    {
         env.insert(
             "LIBCLANG_PATH".into(),
             dd.join("Toolchains/XcodeDefault.xctoolchain/usr/lib")

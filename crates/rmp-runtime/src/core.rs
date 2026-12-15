@@ -404,7 +404,15 @@ impl<A: App> Core<A> {
                     uuid::Uuid::now_v7().to_string(),
                     system_now_ms(),
                 );
-                self.shared.faulted.store(true, Ordering::SeqCst);
+                // Publish the fault and stop the port here, so later calls fail at once with this fault.
+                // `faulted` is set by the actor once it has written the sidecar and told the listener
+                // (setting it here could make the actor exit before it handles `Msg::Fault`).
+                {
+                    let mut slot = crate::lock(&self.shared.fault);
+                    if slot.is_none() {
+                        *slot = Some(fault.clone());
+                    }
+                }
                 self.shared.port.stopped.store(true, Ordering::SeqCst);
                 self.shared.push(Msg::Fault(fault.clone()));
                 Err(CoreError::Faulted(fault))
@@ -487,6 +495,9 @@ impl<A: App> Core<A> {
     }
 
     fn check_open(&self) -> Result<(), CoreError> {
+        if let Some(f) = self.fault() {
+            return Err(CoreError::Faulted(f));
+        }
         if self.shared.faulted.load(Ordering::SeqCst) {
             let f = self.fault().unwrap_or_else(|| Fault {
                 id: String::new(),
@@ -545,6 +556,8 @@ struct Actor<A: App> {
     seen: u64,
     last_emit: Option<Instant>,
     needs_view: bool,
+    /// The kind of handler that ran last; a `view()` panic is attributed to it.
+    last_origin: FaultOrigin,
     measure: bool,
     prev_fields: Option<Map<String, Value>>,
     field_sizes: BTreeMap<String, usize>,
@@ -640,6 +653,7 @@ fn actor_main<A: App>(
         seen: 0,
         last_emit: None,
         needs_view: true,
+        last_origin: FaultOrigin::Start,
         measure,
         prev_fields: None,
         field_sizes: BTreeMap::new(),
@@ -805,6 +819,7 @@ impl<A: App> Actor<A> {
     fn handle(&mut self, msg: Msg<A>) {
         match msg {
             Msg::Action(action) => {
+                self.last_origin = FaultOrigin::Action;
                 self.cx.ring_push(RingKind::Action, variant_name(&action));
                 let panic_now = std::mem::take(&mut self.panic_on_action);
                 let Actor { app, cx, .. } = self;
@@ -820,12 +835,12 @@ impl<A: App> Actor<A> {
                     self.fault(c, FaultOrigin::Action);
                 }
             }
-            Msg::Event(from, event) => {
-                if let Some(id) = from
-                    && self.shared.registry.is_cancelled(id)
-                {
+            Msg::Event(sender, event) => {
+                if sender.as_ref().is_some_and(|s| s.is_cancelled()) {
                     return;
                 }
+                let from = sender.map(|s| s.id);
+                self.last_origin = FaultOrigin::Event;
                 self.cx.ring_push(RingKind::Event, variant_name(&event));
                 let Actor { app, cx, .. } = self;
                 let r = guarded(|| app.on_event(event, from, cx));
@@ -836,6 +851,7 @@ impl<A: App> Actor<A> {
                 }
             }
             Msg::EffectDone(id, outcome) => {
+                self.last_origin = FaultOrigin::Effect;
                 let entry = self.shared.registry.remove(id);
                 let name = entry.as_ref().map(|e| e.name.clone()).unwrap_or_default();
                 match outcome {
@@ -953,7 +969,7 @@ impl<A: App> Actor<A> {
         self.needs_view = false;
         let state = match guarded(|| self.app.view()) {
             Ok(s) => s,
-            Err(c) => return self.fault(c, FaultOrigin::Action),
+            Err(c) => return self.fault(c, self.last_origin),
         };
         let same = crate::lock(&self.shared.snapshot)
             .as_ref()
@@ -1147,11 +1163,15 @@ impl<A: App> Actor<A> {
         self.fault_with(f);
     }
 
+    /// Stop, record and report a fault. `faulted` is set last, so `wait_idle` and the actor loop only see
+    /// it once `last_panic.json`, `diag.json` and the listener are done. The first fault wins.
     fn fault_with(&mut self, f: Fault) {
-        self.shared.faulted.store(true, Ordering::SeqCst);
         self.shared.port.stopped.store(true, Ordering::SeqCst);
         self.shared.registry.abort_all();
-        *crate::lock(&self.shared.fault) = Some(f.clone());
+        let f = {
+            let mut slot = crate::lock(&self.shared.fault);
+            slot.get_or_insert(f).clone()
+        };
         write_panic(&self.shared.sidecar, &f);
         self.cx.ring_push(
             RingKind::Warn,
@@ -1178,6 +1198,7 @@ impl<A: App> Actor<A> {
             self.write_ready();
         }
         self.settle = Settle::Done;
+        self.shared.faulted.store(true, Ordering::SeqCst);
         self.shared.set_idle(true, u64::MAX);
     }
 }

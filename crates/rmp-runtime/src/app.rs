@@ -52,7 +52,10 @@ pub trait App: Sized + Send + 'static {
         cx: &mut Cx<Self>,
     ) -> Result<Op<Self::Mutation>, ApplyError> {
         let op = cx.stamp(mutation);
-        self.apply(&op)?;
+        {
+            let _scope = crate::panic::ApplyScope::enter();
+            self.apply(&op)?;
+        }
         cx.committed(&op);
         Ok(op)
     }

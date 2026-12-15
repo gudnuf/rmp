@@ -111,3 +111,9 @@ fn testcore_daemon_runs_alongside() {
     t.run_effects(); // runs Heartbeat (daemon) and the ticker; returns when the ticker is done
     assert_eq!(t.state().ticks, 2);
 }
+
+#[test]
+fn testcore_honours_rmp_dispatch_launch_args() {
+    let t = TestCore::<Model>::with_args(&[r#"rmp-dispatch="Inc""#, r#"rmp-dispatch="Inc""#]);
+    assert_eq!(t.state().count, 2, "rmp-dispatch actions run after on_start, like Core");
+}

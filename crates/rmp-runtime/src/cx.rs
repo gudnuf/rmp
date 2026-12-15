@@ -152,7 +152,7 @@ impl<A: App> EffectCx<A> {
         }
         self.port
             .mailbox
-            .push(Msg::Event(Some(self.shared.id), event));
+            .push(Msg::Event(Some(self.shared.clone()), event));
         true
     }
 

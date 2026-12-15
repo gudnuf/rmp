@@ -502,3 +502,66 @@ fn state_budget_warns_on_big_patch() {
         "{w:?}"
     );
 }
+
+#[test]
+fn apply_panic_is_reported_with_origin_apply() {
+    let d = Dir::new();
+    let core = start(&d, &[]);
+    core.dispatch(Action::PanicApply).unwrap();
+    assert!(core.wait_idle(T));
+    let f = core.fault().expect("fault");
+    assert_eq!(f.message, "apply exploded");
+    assert_eq!(f.origin, FaultOrigin::Apply);
+    assert_eq!(d.sidecar("last_panic.json").unwrap()["origin"], "Apply");
+}
+
+#[test]
+fn ingest_panic_is_visible_at_once_and_fully_reported() {
+    let d = Dir::new();
+    let core = start(&d, &[]);
+    let rec = Arc::new(Rec::default());
+    core.subscribe(rec.clone());
+    assert!(core.wait_idle(T));
+    core.ingest(1, b"fine").unwrap();
+    let e = core.ingest(1, b"boom").unwrap_err();
+    let CoreError::Faulted(f) = e else {
+        panic!("{e:?}")
+    };
+    assert_eq!(f.origin, FaultOrigin::Ingest);
+    // No window where the core is faulted but the fault is missing or a placeholder.
+    assert_eq!(core.fault().map(|x| x.id), Some(f.id.clone()));
+    match core.dispatch(Action::Inc) {
+        Err(CoreError::Faulted(g)) => assert_eq!(g.id, f.id),
+        other => panic!("{other:?}"),
+    }
+    // wait_idle returns only after the actor wrote the sidecar and told the listener.
+    assert!(core.wait_idle(T));
+    assert_eq!(d.sidecar("last_panic.json").unwrap()["id"], f.id.as_str());
+    assert!(d.sidecar("diag.json").is_some());
+    assert_eq!(rec.faults.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn cancel_after_an_effect_finished_silences_a_sender_that_outlived_it() {
+    // Control: without a cancel the late event is delivered.
+    let d = Dir::new();
+    let core = start(&d, &[]);
+    core.dispatch(Action::LateSender).unwrap();
+    std::thread::sleep(Duration::from_millis(600));
+    assert!(core.wait_idle(T));
+    assert_eq!(core.snapshot().state.ticks, 1);
+
+    // Cancel once the effect itself is done but its EffectCx lives on in a thread: dropped.
+    let d2 = Dir::new();
+    let core2 = start(&d2, &[]);
+    core2.dispatch(Action::LateSender).unwrap();
+    assert!(core2.wait_idle(T));
+    core2.dispatch(Action::StopTicker).unwrap();
+    std::thread::sleep(Duration::from_millis(600));
+    assert!(core2.wait_idle(T));
+    assert_eq!(
+        core2.snapshot().state.ticks,
+        0,
+        "event sent after cancel was delivered"
+    );
+}
