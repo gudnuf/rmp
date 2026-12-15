@@ -402,7 +402,8 @@ impl<A: App> TestCore<A> {
                 }
             }
             Msg::Fault(f) => panic!("fault: {}", f.message),
-            Msg::Shutdown => {}
+            // TestCore has no listener; subscriptions only exist on Core.
+            Msg::Subscribe(_) | Msg::Shutdown => {}
         }
         self.after_handler();
     }

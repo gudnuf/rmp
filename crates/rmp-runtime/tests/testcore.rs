@@ -115,5 +115,9 @@ fn testcore_daemon_runs_alongside() {
 #[test]
 fn testcore_honours_rmp_dispatch_launch_args() {
     let t = TestCore::<Model>::with_args(&[r#"rmp-dispatch="Inc""#, r#"rmp-dispatch="Inc""#]);
-    assert_eq!(t.state().count, 2, "rmp-dispatch actions run after on_start, like Core");
+    assert_eq!(
+        t.state().count,
+        2,
+        "rmp-dispatch actions run after on_start, like Core"
+    );
 }

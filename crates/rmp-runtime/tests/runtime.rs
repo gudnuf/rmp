@@ -565,3 +565,71 @@ fn cancel_after_an_effect_finished_silences_a_sender_that_outlived_it() {
         "event sent after cancel was delivered"
     );
 }
+
+/// Hands off to `next` from inside its own callback (a listener re-subscribing).
+struct HandOff {
+    core: Mutex<Option<std::sync::Weak<Core<Model>>>>,
+    next: Arc<Rec>,
+}
+impl Listener<State> for HandOff {
+    fn on_state(&self, _rev: u64, _state: State) {
+        let core = self.core.lock().unwrap().take();
+        if let Some(c) = core.and_then(|w| w.upgrade()) {
+            c.subscribe(self.next.clone());
+        }
+    }
+    fn on_fault(&self, _fault: Fault) {}
+}
+
+#[test]
+fn a_listener_can_subscribe_another_from_its_callback() {
+    let d = Dir::new();
+    let core = Arc::new(start(&d, &[]));
+    assert!(core.wait_idle(T));
+    let next = Arc::new(Rec::default());
+    let hand = Arc::new(HandOff {
+        core: Mutex::new(Some(Arc::downgrade(&core))),
+        next: next.clone(),
+    });
+    let (tx, rx) = std::sync::mpsc::channel();
+    let c2 = core.clone();
+    std::thread::spawn(move || {
+        c2.subscribe(hand); // re-subscribes inside its initial on_state
+        c2.dispatch(Action::Inc).unwrap();
+        let _ = tx.send(c2.wait_idle(T));
+    });
+    assert_eq!(
+        rx.recv_timeout(T),
+        Ok(true),
+        "subscribe from a listener deadlocked"
+    );
+    let states = next.states.lock().unwrap();
+    assert!(
+        !states.is_empty(),
+        "the new listener got its first snapshot"
+    );
+    assert_eq!(states.last().unwrap().1.count, 1, "and later emits");
+}
+
+#[test]
+fn dump_mode_emit_entries_carry_field_sizes() {
+    let d = Dir::new();
+    let core = start(&d, &["rmp-dump-state=1"]);
+    core.dispatch(Action::Add {
+        title: "hello".into(),
+    })
+    .unwrap();
+    assert!(core.wait_idle(T));
+    let diag: serde_json::Value = serde_json::from_str(&core.diagnostics_json()).unwrap();
+    let emits: Vec<String> = diag["ring"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == "emit")
+        .map(|e| e["summary"].as_str().unwrap().to_owned())
+        .collect();
+    assert!(
+        emits.iter().any(|s| s.contains("items=")),
+        "emit entry lists items with its size: {emits:?}"
+    );
+}

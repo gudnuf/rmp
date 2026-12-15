@@ -291,6 +291,18 @@ pub fn drive_main<A: App>() -> ExitCode {
         }
     }
 
+    // A fault with no line to blame (on_start, a daemon effect, or an empty script) is still a failure.
+    core.wait_idle(Duration::from_millis(0));
+    if let Some(fault) = fault_value(&core) {
+        return fail(
+            "E_APP_FAULTED",
+            format!("core faulted: {}", fault["message"].as_str().unwrap_or("")),
+            json!({"panic": fault}),
+            json!({"steps": steps, "fault": fault}),
+            1,
+        );
+    }
+
     let snap = core.snapshot();
     let state = serde_json::to_value(&snap.state).unwrap_or(Value::Null);
     let bytes = serde_json::to_vec(&state).map(|b| b.len()).unwrap_or(0);

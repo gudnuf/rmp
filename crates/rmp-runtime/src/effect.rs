@@ -34,6 +34,9 @@ pub(crate) enum Msg<A: App> {
     EffectDone(EffectId, Outcome),
     /// A panic caught on a caller thread (`ingest`); the actor runs the fault procedure.
     Fault(Fault),
+    /// A `subscribe` made from inside a listener callback; the actor installs it once that callback has
+    /// returned (subscribing in place would deadlock on the listener slot).
+    Subscribe(Arc<dyn crate::core_impl::Listener<A::State>>),
     Shutdown,
 }
 

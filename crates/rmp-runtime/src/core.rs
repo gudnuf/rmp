@@ -12,6 +12,7 @@ use crate::secret::{MemorySecretStore, SecretStore};
 use crate::sidecar::Sidecar;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
+use std::cell::Cell;
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -149,6 +150,51 @@ struct IdleState {
     idle: bool,
     /// Messages the actor had taken from the mailbox when it last declared itself idle.
     seen: u64,
+}
+
+thread_local! {
+    /// True while this thread is inside a listener callback.
+    static IN_LISTENER: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Call a listener as a catch site, marking the thread as inside a listener callback.
+fn deliver(f: impl FnOnce()) -> Result<(), Captured> {
+    let was = IN_LISTENER.with(|c| c.replace(true));
+    let r = guarded(f);
+    IN_LISTENER.with(|c| c.set(was));
+    r
+}
+
+/// Install `listener` and give it the current snapshot (and the fault, if any) under the listener slot, so
+/// no emit can reach it before its first snapshot.
+fn subscribe_now<A: App>(shared: &Shared<A>, listener: Arc<dyn Listener<A::State>>) {
+    let mut slot = crate::lock(&shared.listener);
+    let snap = crate::lock(&shared.snapshot).clone();
+    let fault = crate::lock(&shared.fault).clone();
+    let l = listener.clone();
+    let ok = deliver(move || {
+        if let Some(snap) = snap {
+            l.on_state(snap.rev, snap.state);
+        }
+        if let Some(f) = fault {
+            l.on_fault(f);
+        }
+    });
+    match ok {
+        Ok(()) => *slot = Some(listener),
+        Err(c) => {
+            *slot = None;
+            drop(slot);
+            crate::lock(&shared.ring).push(
+                shared.clock.now(),
+                RingKind::Warn,
+                format!(
+                    "listener panicked and was dropped: {} at {}",
+                    c.message, c.location
+                ),
+            );
+        }
+    }
 }
 
 struct Shared<A: App> {
@@ -367,27 +413,12 @@ impl<A: App> Core<A> {
     /// One listener; replaces the previous. The current snapshot is delivered at once, followed by the
     /// current fault if there is one, in order with later emits.
     pub fn subscribe(&self, listener: Arc<dyn Listener<A::State>>) {
-        let mut slot = crate::lock(&self.shared.listener);
-        let snap = self.snapshot();
-        let fault = crate::lock(&self.shared.fault).clone();
-        let l = listener.clone();
-        let ok = guarded(move || {
-            l.on_state(snap.rev, snap.state);
-            if let Some(f) = fault {
-                l.on_fault(f);
-            }
-        });
-        match ok {
-            Ok(()) => *slot = Some(listener),
-            Err(c) => {
-                *slot = None;
-                crate::lock(&self.shared.ring).push(
-                    self.shared.clock.now(),
-                    RingKind::Warn,
-                    format!("listener panicked and was dropped: {}", c.message),
-                );
-            }
+        if IN_LISTENER.with(Cell::get) {
+            // Called from inside a listener callback, which holds the listener slot: hand it to the actor.
+            self.shared.push(Msg::Subscribe(listener));
+            return;
         }
+        subscribe_now(&self.shared, listener);
     }
 
     /// High-rate bytes, handed to `App::ingest` on this thread.
@@ -785,6 +816,11 @@ impl<A: App> Actor<A> {
                     self.handle(m);
                     n += 1;
                 }
+                // Handled messages change diagnostics (ring, effects) even when the state is unchanged;
+                // in dump mode that is a pending (throttled) diag.json write too.
+                if self.dump {
+                    self.dump_pending = true;
+                }
             }
             if self.stop || self.shared.faulted.load(Ordering::SeqCst) {
                 return;
@@ -884,6 +920,7 @@ impl<A: App> Actor<A> {
                 }
             }
             Msg::Fault(f) => self.fault_with(f),
+            Msg::Subscribe(l) => subscribe_now(&self.shared, l),
             Msg::Shutdown => self.stop = true,
         }
     }
@@ -987,6 +1024,13 @@ impl<A: App> Actor<A> {
         };
         let summary = if changed.is_empty() {
             format!("rev {rev}")
+        } else if self.dump {
+            // Dump mode: each changed field with its JSON size (spec 6.1, diagnostics ring).
+            let sized: Vec<String> = changed
+                .iter()
+                .map(|n| format!("{n}={}", self.field_sizes.get(n).copied().unwrap_or(0)))
+                .collect();
+            format!("rev {rev}: {}", sized.join(","))
         } else {
             format!("rev {rev}: {}", changed.join(","))
         };
@@ -998,13 +1042,16 @@ impl<A: App> Actor<A> {
                 state: state.clone(),
             });
             if let Some(l) = slot.clone()
-                && let Err(c) = guarded(|| l.on_state(rev, state))
+                && let Err(c) = deliver(|| l.on_state(rev, state))
             {
                 *slot = None;
                 drop(slot);
                 self.cx.ring_push(
                     RingKind::Warn,
-                    format!("listener panicked and was dropped: {}", c.message),
+                    format!(
+                        "listener panicked and was dropped: {} at {}",
+                        c.message, c.location
+                    ),
                 );
             }
         }
@@ -1181,8 +1228,16 @@ impl<A: App> Actor<A> {
             let mut slot = crate::lock(&self.shared.listener);
             if let Some(l) = slot.clone() {
                 let f2 = f.clone();
-                if guarded(|| l.on_fault(f2)).is_err() {
+                if let Err(c) = deliver(|| l.on_fault(f2)) {
                     *slot = None;
+                    drop(slot);
+                    self.cx.ring_push(
+                        RingKind::Warn,
+                        format!(
+                            "listener panicked in on_fault and was dropped: {} at {}",
+                            c.message, c.location
+                        ),
+                    );
                 }
             }
         }
