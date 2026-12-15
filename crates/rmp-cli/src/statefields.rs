@@ -10,6 +10,17 @@ use std::path::Path;
 /// Names that collide with `CoreStore`/`StateStore` members or the patch plumbing.
 pub const RESERVED: &[&str] = &["state", "fault", "rev", "info", "value"];
 
+/// Swift names of `StateStore` members. `@dynamicMemberLookup` is only used when no real member has the
+/// name, so a field whose Swift name matches one of these would not compile (or read the wrong thing).
+pub const RESERVED_SWIFT: &[&str] = &[
+    "current",
+    "registrar",
+    "keys",
+    "apply",
+    "replace",
+    "description",
+];
+
 const SWIFT_KEYWORDS: &[&str] = &[
     "associatedtype",
     "class",
@@ -187,6 +198,17 @@ pub fn parse(text: &str, rel: &str) -> Result<Vec<Field>> {
             ));
         }
         let swift = swift_field_name(&name);
+        if RESERVED_SWIFT.contains(&swift.as_str()) {
+            return Err(invalid(
+                rel,
+                line,
+                format!(
+                    "{rel}:{line}: AppState field `{name}` is `{swift}` in Swift, which the generated store \
+                     uses itself (reserved in Swift: {})",
+                    RESERVED_SWIFT.join(", ")
+                ),
+            ));
+        }
         let swift_ref = if SWIFT_KEYWORDS.contains(&swift.as_str()) {
             format!("`{swift}`")
         } else {
@@ -236,6 +258,14 @@ mod tests {
                 "no `pub struct AppState`",
             ),
             ("pub struct AppState {\n pub rev: u64 }", "reserved"),
+            (
+                "pub struct AppState { pub current: u64 }",
+                "reserved in Swift",
+            ),
+            (
+                "pub struct AppState { pub keys: Vec<u8> }",
+                "reserved in Swift",
+            ),
             ("pub struct AppState { a: u64 }", "must be `pub`"),
             ("pub struct AppState { pub a: }", "does not parse"),
         ] {

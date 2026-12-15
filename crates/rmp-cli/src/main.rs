@@ -47,6 +47,24 @@ fn main() -> ExitCode {
                     | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
             ) && !(e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand && json)
             {
+                if json {
+                    // JSON mode: still exactly one object on stdout (spec 8.1).
+                    let command = if e.kind() == ErrorKind::DisplayVersion {
+                        "--version"
+                    } else {
+                        "--help"
+                    };
+                    let text = e.render().to_string();
+                    output::print(
+                        true,
+                        &output::envelope_ok(
+                            command,
+                            started,
+                            json!({"text": text.trim_end(), "version": output::VERSION}),
+                        ),
+                    );
+                    return ExitCode::SUCCESS;
+                }
                 let _ = e.print();
                 return ExitCode::SUCCESS;
             }
@@ -84,7 +102,7 @@ fn main() -> ExitCode {
             .or_else(|| p.downcast_ref::<String>().cloned())
             .unwrap_or_default();
         Err(CliError::new("E_INTERNAL", format!("rmp panicked: {m}"))
-            .hint("please report this at https://github.com/gudnuf/rmp/issues"))
+            .fix("please report this at https://github.com/gudnuf/rmp/issues"))
     });
     match outcome {
         Ok(result) => {
@@ -143,7 +161,7 @@ fn dispatch(ctx: &Ctx, cmd: Command) -> Result<Value> {
         }
         Command::Doctor { platform } => cmd::doctor::command(ctx, platform.as_deref()),
         Command::Check(a) => {
-            let mut p = ctx.project()?;
+            let mut p = ctx.project().map_err(cmd::check::config_failed)?;
             cmd::check::command(&mut p, ctx, a)
         }
         Command::Run(a) => {

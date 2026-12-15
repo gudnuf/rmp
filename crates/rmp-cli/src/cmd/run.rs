@@ -113,13 +113,23 @@ struct Waited {
     state: Value,
 }
 
+impl Waited {
+    fn skipped() -> Self {
+        Waited {
+            ready: None,
+            settled: Value::Null,
+            state: Value::Null,
+        }
+    }
+}
+
 fn wait_ready(
     data: &Path,
     launch_id: &str,
     launched_at: SystemTime,
     ready_timeout: Duration,
-    settle: bool,
     release: bool,
+    diag: &str,
     steps: &mut Vec<Value>,
 ) -> Result<Waited> {
     let rmp = sidecar(data);
@@ -133,7 +143,7 @@ fn wait_ready(
             break;
         }
         if let Some(fault) = fresh_panic(&rmp, launched_at) {
-            return Err(faulted(fault, None));
+            return Err(faulted(fault, None, diag));
         }
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -145,20 +155,15 @@ fn wait_ready(
                 ready_timeout.as_secs()
             ),
         )
-        .hint("rmp diag   # then look at last_panic and the process")
+        .hint(format!(
+            "{diag}   # then look at last_panic and the process"
+        ))
         .detail("data_dir", data.display().to_string()));
     };
     steps.push(json!({"name": "ready", "status": "ok", "ms": t.elapsed().as_millis() as u64}));
     if !r["fault"].is_null() {
         let panic = read_json(&rmp.join("last_panic.json")).unwrap_or_else(|| r["fault"].clone());
-        return Err(faulted(panic, Some(&r)));
-    }
-    if !settle {
-        return Ok(Waited {
-            ready: Some(r),
-            settled: Value::Null,
-            state: Value::Null,
-        });
+        return Err(faulted(panic, Some(&r), diag));
     }
     let t = Instant::now();
     let mut cur = r;
@@ -171,7 +176,7 @@ fn wait_ready(
         if !cur["fault"].is_null() {
             let panic =
                 read_json(&rmp.join("last_panic.json")).unwrap_or_else(|| cur["fault"].clone());
-            return Err(faulted(panic, Some(&cur)));
+            return Err(faulted(panic, Some(&cur), diag));
         }
         if cur["settled"] == true || cur["settled"] == "timeout" {
             break;
@@ -218,11 +223,21 @@ fn fresh_panic(rmp: &Path, since: SystemTime) -> Option<Value> {
     (m >= since).then(|| read_json(&f)).flatten()
 }
 
-fn faulted(panic: Value, ready: Option<&Value>) -> CliError {
+/// The `rmp diag` command for this launch (spec 8.1: hints are runnable commands).
+fn diag_hint(platform: &str, device: Option<&str>) -> String {
+    match device {
+        Some(d) => format!("rmp diag {platform} --device {d}"),
+        None => format!("rmp diag {platform}"),
+    }
+}
+
+fn faulted(panic: Value, ready: Option<&Value>, diag: &str) -> CliError {
     let msg = panic["message"].as_str().unwrap_or("panic").to_owned();
     let loc = panic["location"].as_str().unwrap_or("").to_owned();
     CliError::new("E_APP_FAULTED", format!("the core faulted: {msg} at {loc}"))
-        .hint("rmp diag   # the app is still running and shows its fault screen")
+        .hint(format!(
+            "{diag}   # the app is still running and shows its fault screen"
+        ))
         .details(json!({"panic": panic, "ready": ready}))
 }
 
@@ -251,6 +266,8 @@ pub fn run_cmd(p: &mut Project, ctx: &Ctx, a: RunArgs) -> Result<Value> {
     let args = launch_args(&a, &launch_id, a.release);
     let mut steps: Vec<Value> = Vec::new();
     let ready_timeout = Duration::from_secs(a.wait_ready.unwrap_or(30));
+    // `--wait-ready 0`: launch and return; ready, settled and state are null (spec 8.9).
+    let no_wait = a.wait_ready == Some(0);
 
     if a.platform == "macos" {
         let target = Target::Macos;
@@ -308,20 +325,26 @@ pub fn run_cmd(p: &mut Project, ctx: &Ctx, a: RunArgs) -> Result<Value> {
         }
         steps.push(json!({"name": "launch", "status": "ok", "ms": t.elapsed().as_millis() as u64}));
         step("run", "launch macos", "ok", Some(t));
-        let w = wait_ready(
-            &data,
-            &launch_id,
-            launched_at,
-            ready_timeout,
-            true,
-            a.release,
-            &mut steps,
-        )?;
+        let w = if no_wait {
+            Waited::skipped()
+        } else {
+            wait_ready(
+                &data,
+                &launch_id,
+                launched_at,
+                ready_timeout,
+                a.release,
+                &diag_hint("macos", None),
+                &mut steps,
+            )?
+        };
+        let ready = w.ready.is_some();
         let r = w.ready.unwrap_or_default();
         let mut all_args = vec![format!("rmp-data-dir={}", data.display())];
         all_args.extend(args);
         return Ok(json!({
-            "platform": "macos", "bundle_id": p.cfg.app.bundle_id, "pid": r["pid"], "launched": true, "ready": true,
+            "platform": "macos", "bundle_id": p.cfg.app.bundle_id, "pid": r["pid"], "launched": true,
+            "ready": if ready { json!(true) } else { Value::Null },
             "settled": w.settled, "rev": r["rev"], "init_ms": r["init_ms"], "state": w.state,
             "data_dir": data.display().to_string(), "app": p.rel(&app), "launch_args": all_args, "steps": steps,
         }));
@@ -407,20 +430,25 @@ pub fn run_cmd(p: &mut Project, ctx: &Ctx, a: RunArgs) -> Result<Value> {
         .and_then(|s| s.trim().parse().ok());
     steps.push(json!({"name": "launch", "status": "ok", "ms": t.elapsed().as_millis() as u64}));
     step("run", "launch ios", "ok", Some(t));
-    let w = wait_ready(
-        &data,
-        &launch_id,
-        launched_at,
-        ready_timeout,
-        true,
-        a.release,
-        &mut steps,
-    )?;
+    let w = if no_wait {
+        Waited::skipped()
+    } else {
+        wait_ready(
+            &data,
+            &launch_id,
+            launched_at,
+            ready_timeout,
+            a.release,
+            &diag_hint("ios", Some(&dev.udid)),
+            &mut steps,
+        )?
+    };
+    let ready = w.ready.is_some();
     let r = w.ready.unwrap_or_default();
     Ok(json!({
         "platform": "ios", "bundle_id": bundle, "pid": r["pid"].as_i64().or(pid),
         "device": {"udid": dev.udid, "name": dev.name, "runtime": dev.runtime, "created": created},
-        "launched": true, "ready": true, "settled": w.settled, "rev": r["rev"], "init_ms": r["init_ms"],
+        "launched": true, "ready": if ready { json!(true) } else { Value::Null }, "settled": w.settled, "rev": r["rev"], "init_ms": r["init_ms"],
         "state": w.state, "data_dir": data.display().to_string(), "launch_args": args, "steps": steps,
     }))
 }

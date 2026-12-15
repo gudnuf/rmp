@@ -45,7 +45,11 @@
       "type": "boolean"
     },
     "ready": {
-      "type": "boolean"
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "true once ready.json was seen; null with --wait-ready 0 (not waited for)"
     },
     "settled": {
       "type": [

@@ -154,8 +154,22 @@ pub fn command(ctx: &Ctx, a: NewArgs) -> Result<Value> {
                 .detail("path", dir.display().to_string()),
         );
     }
+    if let Some(d) = &a.display_name
+        && let Err(why) = crate::config::check_display_name(d)
+    {
+        return Err(
+            CliError::new("E_USAGE", format!("--display-name {why}")).hint(format!(
+                "rmp new {} --display-name \"{}\"",
+                a.name,
+                crate::config::title_case(&a.name)
+            )),
+        );
+    }
     std::fs::create_dir_all(&dir).map_err(|e| CliError::io(dir.display(), e))?;
     let dir = std::fs::canonicalize(&dir).unwrap_or(dir);
+    // A failure before the bootstrap leaves nothing behind, so the corrected command can simply be re-run.
+    // (A bootstrap failure keeps the project: spec 8.3.)
+    let mut cleanup = RemoveOnError(Some(dir.clone()));
     let log = ctx.log_for(Some(&dir));
 
     // rmp.toml first: everything else renders from the parsed config.
@@ -186,6 +200,7 @@ pub fn command(ctx: &Ctx, a: NewArgs) -> Result<Value> {
         git(&dir, &["add", "-A"], &log)?;
     }
 
+    cleanup.0 = None;
     let mut bootstrap = json!({"devenv": "skipped", "flake_lock": "skipped", "cargo_lock": "skipped", "bindings": "skipped"});
     let mut failure = None;
     if a.no_bootstrap {
@@ -331,4 +346,14 @@ fn pathdiff(dir: &Path, base: &Path) -> String {
     dir.strip_prefix(base)
         .map(|p| p.display().to_string())
         .unwrap_or_else(|_| dir.display().to_string())
+}
+
+/// Removes a directory `rmp new` created unless disarmed (set to `None`).
+struct RemoveOnError(Option<PathBuf>);
+impl Drop for RemoveOnError {
+    fn drop(&mut self) {
+        if let Some(d) = self.0.take() {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
 }

@@ -292,21 +292,24 @@ impl<A: App> TestCore<A> {
     pub fn assert_replay_equivalent(&mut self) {
         self.restart();
         let mut other = Self::build(self.args.clone(), 0x5EED_0002);
+        // Each op is applied twice: `apply` must be idempotent (the same op twice is a no-op, M1-SPEC 3.3).
         for op in &self.committed {
             let mut op = op.clone();
             op.origin = Origin::Replay;
             let _g = other.rt.enter();
-            other
-                .app_mut()
-                .apply(&op)
-                .unwrap_or_else(|e| panic!("replaying {:?} failed: {e}", op.id));
+            for _ in 0..2 {
+                other
+                    .app_mut()
+                    .apply(&op)
+                    .unwrap_or_else(|e| panic!("replaying {:?} failed: {e}", op.id));
+            }
         }
         other.restart();
         let a = self.state();
         let b = other.state();
         assert!(
             a == b,
-            "replaying the journal into a fresh store gives a different view\n  original: {}\n  replayed: {}",
+            "replaying the journal (each op twice) into a fresh store gives a different view\n  original: {}\n  replayed: {}",
             serde_json::to_string(&a).unwrap_or_default(),
             serde_json::to_string(&b).unwrap_or_default()
         );

@@ -125,9 +125,23 @@ pub(crate) fn prepare(
         None => (DeviceId(ids.next_uuid(now)), true),
     };
     let effective = if rt.ephemeral {
-        let d = cache_dir
-            .join("rmp-ephemeral")
-            .join(uuid::Uuid::new_v4().to_string());
+        let root = cache_dir.join("rmp-ephemeral");
+        // Earlier ephemeral launches left their throwaway dirs behind: remove the stale ones (best effort;
+        // anything touched in the last hour may belong to a core that is still running).
+        if let Ok(rd) = std::fs::read_dir(&root) {
+            for e in rd.flatten() {
+                let stale = e
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .ok()
+                    .and_then(|t| t.elapsed().ok())
+                    .is_some_and(|age| age > std::time::Duration::from_secs(3600));
+                if stale {
+                    let _ = std::fs::remove_dir_all(e.path());
+                }
+            }
+        }
+        let d = root.join(uuid::Uuid::new_v4().to_string());
         std::fs::create_dir_all(&d)?;
         d
     } else {
@@ -913,7 +927,8 @@ impl<A: App> Actor<A> {
                         self.needs_view = true;
                         match r {
                             Ok(Recovery::Continue) => {}
-                            Ok(Recovery::Fault) => self.fault(c, FaultOrigin::Effect),
+                            // Same id as the `PanicInfo` the app saw and `last_panic.json`.
+                            Ok(Recovery::Fault) => self.fault_with(info),
                             Err(c2) => self.fault(c2, FaultOrigin::Effect),
                         }
                     }

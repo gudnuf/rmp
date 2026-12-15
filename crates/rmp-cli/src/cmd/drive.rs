@@ -6,7 +6,7 @@ use crate::output::{step, warn};
 use crate::proc::{Cmd, Env, run};
 use crate::project::{Ctx, Project};
 use serde_json::Value;
-use std::io::Read;
+use std::io::{IsTerminal, Read};
 use std::time::{Duration, Instant};
 
 pub fn command(p: &mut Project, ctx: &Ctx, a: DriveArgs) -> Result<Value> {
@@ -14,6 +14,14 @@ pub fn command(p: &mut Project, ctx: &Ctx, a: DriveArgs) -> Result<Value> {
     let script = match &a.script {
         Some(f) => std::fs::read(f)
             .map_err(|e| CliError::new("E_USAGE", format!("--script {}: {e}", f.display())))?,
+        None if std::io::stdin().is_terminal() => {
+            // Nothing is piped in: waiting on the terminal would hang an agent (spec 8.1).
+            return Err(CliError::new(
+                "E_USAGE",
+                "rmp drive reads its script from --script or stdin, and stdin is a terminal",
+            )
+            .hint("rmp drive --script script.jsonl"));
+        }
         None => {
             let mut b = Vec::new();
             std::io::stdin()
@@ -41,8 +49,10 @@ pub fn command(p: &mut Project, ctx: &Ctx, a: DriveArgs) -> Result<Value> {
     std::fs::write(&script_path, &script).map_err(|e| CliError::io(script_path.display(), e))?;
     let data_dir = match &a.data_dir {
         Some(d) => {
-            std::fs::create_dir_all(d).map_err(|e| CliError::io(d.display(), e))?;
-            d.clone()
+            // The driver runs in the project root: resolve against the caller's directory first.
+            let d = std::path::absolute(d).map_err(|e| CliError::io(d.display(), e))?;
+            std::fs::create_dir_all(&d).map_err(|e| CliError::io(d.display(), e))?;
+            d
         }
         None => tmp.path().join("data"),
     };
@@ -111,7 +121,7 @@ pub fn command(p: &mut Project, ctx: &Ctx, a: DriveArgs) -> Result<Value> {
         err = err.result(v["result"].clone());
     }
     if code == "E_DRIVE_BAD_INPUT" {
-        err = err.hint("fix the line; actions use serde's enum form, e.g. \"Increment\" or {\"AddItem\":{\"title\":\"milk\"}}");
+        err = err.fix("fix the line; actions use serde's enum form, e.g. \"Increment\" or {\"AddItem\":{\"title\":\"milk\"}}");
     }
     Err(err)
 }

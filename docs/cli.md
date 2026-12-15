@@ -62,7 +62,7 @@ in a file rmp owns; the fix is the command in `hint`, never an edit.
 | `rmp bindings [--check]` | Host static library → uniffi-bindgen → committed Swift + contract hash. |
 | `rmp drive [--script f] [--data-dir d] [--arg k=v] [--final-only] [--settle-ms n]` | Run the core headless from JSON Lines (`"Increment"`, `{"AddItem":{"title":"x"}}`, `{"$wait_ms":250}`, `{"$settle_ms":5000}`, `{"$restart":true}`). |
 | `rmp build <ios-sim\|ios-device\|macos> [--release] [--core-only]` | gen → cargo → link → bindings → xcframework → xcodegen → xcodebuild; each step skipped when unchanged. `ios-device` needs `--core-only` in M1. |
-| `rmp run <ios\|macos> [--device] [--release] [--no-build] [--fresh] [--ephemeral] [--dispatch json]… [--arg k=v]… [--wait-ready s]` | Build, install, launch, wait for `ready.json`, and return the settled state after the dispatched actions. |
+| `rmp run <ios\|macos> [--device] [--release] [--no-build] [--fresh] [--ephemeral] [--dispatch json]… [--arg k=v]… [--wait-ready s]` | Build, install, launch, wait for `ready.json`, and return the settled state after the dispatched actions. `--wait-ready 0` launches and returns at once (`ready`, `settled`, `state` null). |
 | `rmp stop <ios\|macos>` | Stop this project's app (macOS: only a pid whose executable is this project's app). |
 | `rmp diag <ios\|macos> [--device] [--installed]` | The app's sidecar: ready, state, last panic, diagnostics, process liveness. |
 | `rmp check [--full] [--locked] [--only ids] [--skip ids]` | config, gen, rules, fmt, clippy, test, bindings; `--full` adds swift-package, app-macos, app-ios. Every step runs. |

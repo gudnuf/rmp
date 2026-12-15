@@ -42,6 +42,10 @@ impl CliError {
         self.hint = Some(h.into());
         self
     }
+    /// Advice that is not a command (spec 8.1: `hint` is a command or null). Goes to `details.fix`.
+    pub fn fix(self, text: impl Into<String>) -> Self {
+        self.detail("fix", text.into())
+    }
     pub fn choices(mut self, c: Vec<Choice>) -> Self {
         self.choices = c;
         self

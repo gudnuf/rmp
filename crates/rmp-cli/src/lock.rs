@@ -45,7 +45,7 @@ pub fn acquire(root: &Path, command: &str, wait: Duration) -> Result<ProjectLock
                         "E_LOCKED",
                         format!("another rmp command holds {}", path.display()),
                     )
-                    .hint("wait for it to finish, then re-run")
+                    .fix("wait for it to finish, then re-run")
                     .detail("holder", holder.trim()));
                 }
                 std::thread::sleep(Duration::from_millis(200));

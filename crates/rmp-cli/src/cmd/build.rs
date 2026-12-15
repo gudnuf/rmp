@@ -119,7 +119,7 @@ fn rust_target_present(p: &Project, env: &EnvMap, triple: &str) -> Result<()> {
     let sysroot = PathBuf::from(out.stdout_str().trim());
     if !sysroot.join("lib/rustlib").join(triple).is_dir() {
         return Err(CliError::new("E_RUST_TARGET_MISSING", format!("the Rust toolchain at {} has no {triple} standard library", sysroot.display()))
-            .hint("use rmp's devshell (rmp.lib.mkAppShell) in flake.nix, which includes the Apple targets"));
+            .fix("use rmp's devshell (rmp.lib.mkAppShell) in flake.nix, which includes the Apple targets"));
     }
     Ok(())
 }
@@ -513,7 +513,7 @@ pub fn build(p: &mut Project, ctx: &Ctx, o: &Options) -> Result<Built> {
             .log(p.log_shown())
             .excerpt(excerpt);
         if link_fail {
-            e = e.hint("add it to rmp.toml [apple] frameworks or libraries, then rmp gen");
+            e = e.fix("add it to rmp.toml [apple] frameworks or libraries, then rmp gen");
         } else if diags.iter().any(|d| d.generated) {
             e = e.hint(
                 "rmp gen   # the error is in a generated file; regenerate it, do not edit it",

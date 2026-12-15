@@ -67,7 +67,7 @@ pub fn load(root: &Path, pass: &[String], path_tools: &[String], log: &Log) -> R
             "E_NIX_MISSING",
             "nix was not found on PATH or in the standard profile locations",
         )
-        .hint("install Nix (https://nixos.org/download), then re-run")
+        .fix("install Nix (https://nixos.org/download), then re-run")
     })?;
     let cache_dir = root.join(".rmp/devenv");
     let cache = cache_dir.join(format!("{}.json", key(root)));
@@ -207,11 +207,18 @@ fn version_of(bin: &Path) -> Option<String> {
             }
         }
     }
-    let out = std::process::Command::new(&real)
-        .args(["version", "--json"])
-        .env_remove("RMP_VERSION_OVERRIDE")
-        .output()
-        .ok()?;
+    // Through proc.rs like every child (spec 10): a timeout, so a broken binary cannot hang rmp.
+    let env: crate::proc::EnvMap = std::env::vars()
+        .filter(|(k, _)| k != "RMP_VERSION_OVERRIDE")
+        .collect();
+    let out = crate::proc::run(
+        &crate::proc::Cmd::new(&real, crate::proc::Env::Exact(env))
+            .args(["version", "--json"])
+            .timeout(std::time::Duration::from_secs(15)),
+        true,
+        &crate::proc::Log::new(PathBuf::from("/dev/null"), false),
+    )
+    .ok()?;
     let v: Value = serde_json::from_slice(&out.stdout).ok()?;
     v["rmp"].as_str().map(str::to_owned)
 }

@@ -114,13 +114,15 @@ fn not_found(tried: Vec<String>) -> CliError {
             });
         }
     }
-    CliError::new("E_XCODE_NOT_FOUND", "no usable Xcode (it must not be in /nix/store or the Command Line Tools, and must have the iOS Simulator SDK)")
-        .hint(match choices.first() {
-            Some(c) => format!("rmp doctor --xcode {}", c.id),
-            None => "install Xcode from the App Store or with Xcodes.app".into(),
-        })
-        .choices(choices)
-        .detail("tried", tried)
+    let e = CliError::new(
+        "E_XCODE_NOT_FOUND",
+        "no usable Xcode (it must not be in /nix/store or the Command Line Tools, and must have the iOS Simulator SDK)",
+    );
+    let e = match choices.first() {
+        Some(c) => e.hint(format!("rmp doctor --xcode {}", c.id)),
+        None => e.fix("install Xcode from the App Store or with Xcodes.app"),
+    };
+    e.choices(choices).detail("tried", tried)
 }
 
 impl Xcode {

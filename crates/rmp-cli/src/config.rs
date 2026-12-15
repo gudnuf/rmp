@@ -186,6 +186,23 @@ pub fn valid_bundle_id(id: &str) -> bool {
 }
 
 /// "my-app" → "My App".
+/// The display name is pasted into a TOML string, a Swift string literal and a Rust doc comment when the
+/// project is created, so it must not contain quotes, backslashes or control characters.
+pub fn check_display_name(d: &str) -> std::result::Result<(), String> {
+    if d.trim().is_empty() {
+        return Err("must not be empty".into());
+    }
+    if let Some(c) = d
+        .chars()
+        .find(|c| c.is_control() || *c == '"' || *c == '\\')
+    {
+        return Err(format!(
+            "{d:?} must not contain quotes, backslashes or control characters (found {c:?})"
+        ));
+    }
+    Ok(())
+}
+
 pub fn title_case(name: &str) -> String {
     name.split('-')
         .map(|w| {
@@ -311,6 +328,11 @@ impl RmpToml {
                 "[app] bundle_id {:?} is not a reverse-DNS identifier",
                 self.app.bundle_id
             ));
+        }
+        if let Some(d) = &self.app.display_name
+            && let Err(why) = check_display_name(d)
+        {
+            return bad(format!("[app] display_name {why}"));
         }
         if self.apple.platforms.is_empty() {
             return bad("[apple] platforms must list at least one of \"ios\", \"macos\"".into());

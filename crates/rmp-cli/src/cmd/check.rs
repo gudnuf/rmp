@@ -202,6 +202,32 @@ pub fn command(p: &mut Project, ctx: &Ctx, a: CheckArgs) -> Result<Value> {
     Ok(result)
 }
 
+/// `rmp.toml` did not parse or validate: report it as the `config` step's failure and skip the rest, so
+/// `check` still returns its report (spec 8.11) instead of a bare `E_CONFIG_INVALID`.
+pub fn config_failed(e: CliError) -> CliError {
+    if e.code != "E_CONFIG_INVALID" {
+        return e;
+    }
+    let steps: Vec<Value> = STEPS
+        .iter()
+        .map(|id| {
+            if *id == "config" {
+                json!({"id": id, "status": "fail", "ms": 0,
+                       "failures": [failure("config.invalid", Some("rmp.toml"), e.details["line"].as_u64(), &e.message)]})
+            } else {
+                json!({"id": id, "status": "skipped", "ms": 0, "reason": "rmp.toml is invalid"})
+            }
+        })
+        .collect();
+    let summary = json!({"ok": 0, "fail": 1, "skipped": STEPS.len() - 1});
+    CliError::new(
+        "E_CHECK_FAILED",
+        format!("check failed: config: {}", e.message),
+    )
+    .hint("rmp check --only config")
+    .result(json!({"steps": steps, "summary": summary}))
+}
+
 /// A build error's diagnostics as check failures.
 fn error_failures(e: &CliError) -> Vec<Value> {
     let diags = e.details["diagnostics"]

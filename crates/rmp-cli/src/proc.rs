@@ -235,6 +235,9 @@ pub fn run(cmd: &Cmd, capture: bool, log: &Log) -> Result<Output> {
             Ok(Some(s)) => break Some(s),
             Ok(None) => {
                 if started.elapsed() >= cmd.timeout {
+                    // Grandchildren (rustc under cargo, compilers under xcodebuild) hold the pipes open:
+                    // kill the whole tree, not just the direct child.
+                    kill_tree(child.id());
                     let _ = child.kill();
                     timed_out = true;
                     break child.wait().ok();
@@ -244,8 +247,14 @@ pub fn run(cmd: &Cmd, capture: bool, log: &Log) -> Result<Output> {
             Err(_) => break None,
         }
     };
-    let stdout = out_thread.join().unwrap_or_default();
-    let tail = err_thread.join().unwrap_or_default();
+    // After a timeout, a descendant that escaped the kill may still hold a pipe: don't wait on it forever.
+    let grace = if timed_out {
+        Duration::from_secs(5)
+    } else {
+        Duration::MAX
+    };
+    let stdout = join_within(out_thread, grace);
+    let tail = join_within(err_thread, grace);
     let stderr_tail: Vec<String> = String::from_utf8_lossy(&tail)
         .lines()
         .rev()
@@ -348,6 +357,61 @@ pub fn is_executable(p: &Path) -> bool {
         .unwrap_or(false)
 }
 
+unsafe extern "C" {
+    fn kill(pid: i32, sig: i32) -> i32;
+}
+
+/// SIGKILL every descendant of `root` (deepest first), found with `ps`. Best effort.
+fn kill_tree(root: u32) {
+    let Ok(out) = std::process::Command::new("/bin/ps")
+        .args(["-A", "-o", "pid=,ppid="])
+        .env_clear()
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+    else {
+        return;
+    };
+    let pairs: Vec<(u32, u32)> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| {
+            let mut it = l.split_whitespace().map(|x| x.parse::<u32>().ok());
+            Some((it.next()??, it.next()??))
+        })
+        .collect();
+    let mut order = Vec::new();
+    let mut frontier = vec![root];
+    while let Some(p) = frontier.pop() {
+        for &(pid, ppid) in &pairs {
+            if ppid == p && pid != root && !order.contains(&pid) {
+                order.push(pid);
+                frontier.push(pid);
+            }
+        }
+    }
+    for pid in order.into_iter().rev() {
+        // SAFETY: plain syscall; 9 is SIGKILL on macOS and Linux.
+        unsafe {
+            kill(pid as i32, 9);
+        }
+    }
+}
+
+/// Join a reader thread, giving up (and leaving it detached) after `grace`.
+fn join_within<T: Default + Send + 'static>(h: std::thread::JoinHandle<T>, grace: Duration) -> T {
+    if grace == Duration::MAX {
+        return h.join().unwrap_or_default();
+    }
+    let deadline = Instant::now() + grace;
+    while !h.is_finished() {
+        if Instant::now() >= deadline {
+            return T::default();
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    h.join().unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,6 +441,28 @@ mod tests {
         .unwrap();
         assert!(out.timed_out && !out.ok());
         assert!(out.elapsed < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn timeout_kills_grandchildren_holding_the_pipe() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = Log::new(dir.path().join("t.log"), false);
+        let t = Instant::now();
+        // The shell's child `sleep` inherits stdout; killing only the shell would leave the reader blocked.
+        let out = run(
+            &Cmd::new("/bin/sh", Env::Inherit)
+                .args(["-c", "/bin/sleep 30; echo done"])
+                .timeout(Duration::from_millis(300)),
+            true,
+            &log,
+        )
+        .unwrap();
+        assert!(out.timed_out);
+        assert!(
+            t.elapsed() < Duration::from_secs(10),
+            "took {:?}",
+            t.elapsed()
+        );
     }
 
     #[test]
