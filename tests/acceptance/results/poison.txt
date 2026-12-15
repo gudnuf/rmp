@@ -6,7 +6,7 @@ PASS  6  check --full
 PASS  12  coalescing test ran in check (test step ok)
 PASS  7  check --full catches a view that reads a renamed field
 PASS  8  drive: state survives restart
-PASS  9  drive: settled with a daemon running, under 5 s (1s)
+PASS  9  drive: settled with a daemon running, under 5 s (2s)
 PASS  10  drive: bad action
 PASS  11  drive: streaming and cancel
 PASS  13  drive: fault
@@ -33,9 +33,9 @@ PASS  32  device slice
 PASS  33  device ambiguity
 PASS  34  lock
 PASS  35  add a crate; --locked
-PASS  36  no-op run ios 2029 ms (target 10000)
-PASS  37  edit-and-run ios 4902 ms (target 30000)
+PASS  36  no-op run ios 2401 ms (target 10000)
+PASS  37  edit-and-run ios 5340 ms (target 30000)
 PASS  38  reserved names
 PASS  39  version pin (re-exec devshell rmp)
 PASS  1  JSON only (48 commands, plus a pty)
-== mode poison: 38 passed, 0 failed, 409s; results in $WORK/out/results.txt
+== mode poison: 38 passed, 0 failed, 473s; results in $WORK/out/results.txt

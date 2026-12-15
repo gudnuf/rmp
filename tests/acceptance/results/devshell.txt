@@ -34,9 +34,9 @@ PASS  32  device slice
 PASS  33  device ambiguity
 PASS  34  lock
 PASS  35  add a crate; --locked
-PASS  36  no-op run ios 1983 ms (target 10000)
-PASS  37  edit-and-run ios 5590 ms (target 30000)
+PASS  36  no-op run ios 2287 ms (target 10000)
+PASS  37  edit-and-run ios 5237 ms (target 30000)
 PASS  38  reserved names
 PASS  39  version pin (re-exec devshell rmp)
 PASS  1  JSON only (48 commands, plus a pty)
-== mode devshell: 39 passed, 0 failed, 421s; results in $WORK/out/results.txt
+== mode devshell: 39 passed, 0 failed, 503s; results in $WORK/out/results.txt

@@ -1,0 +1,42 @@
+PASS  2  scaffold (bootstrap.bindings ok)
+PASS  3  hyphenated name
+PASS  4  deterministic
+PASS  5  doctor
+PASS  6  check --full
+PASS  12  coalescing test ran in check (test step ok)
+PASS  7  check --full catches a view that reads a renamed field
+PASS  8  drive: state survives restart
+PASS  9  drive: settled with a daemon running, under 5 s (2s)
+PASS  10  drive: bad action
+PASS  11  drive: streaming and cancel
+PASS  13  drive: fault
+PASS  14  run macos
+REPORT  14  frontmost app before/after rmp run macos  before=unknown ([ NULL ] ) after=unknown ([ NULL ] ) 
+PASS  15  run ios
+PASS  16  run ios: act and verify in one call
+PASS  17  run ios: persistence
+PASS  18  ephemeral
+PASS  19  screenshot
+PASS  20  panic containment (ios)
+REPORT  20  fault screen for the operator  $WORK/demo/.rmp/shots/fault-screen.png 
+PASS  21  macos: act+verify, persistence, panic
+PASS  22  run macos --release
+PASS  23  two apps, two data dirs
+PASS  24  stale core
+PASS  25  gen drift
+PASS  26  Info.plist from rmp.toml
+PASS  27  bindings drift
+PASS  28  compile errors are structured
+PASS  29  native link + host C build dep
+PASS  30  no rebuild churn (libsqlite3-sys recompiled: check=0 second-cargo-test=0)
+PASS  31  sql outside store
+PASS  32  device slice
+PASS  33  device ambiguity
+PASS  34  lock
+PASS  35  add a crate; --locked
+PASS  36  no-op run ios 1983 ms (target 10000)
+PASS  37  edit-and-run ios 5590 ms (target 30000)
+PASS  38  reserved names
+PASS  39  version pin (re-exec devshell rmp)
+PASS  1  JSON only (48 commands, plus a pty)
+== mode devshell: 39 passed, 0 failed, 421s; results in $WORK/out/results.txt
